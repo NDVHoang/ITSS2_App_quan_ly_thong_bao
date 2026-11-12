@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+tmp/
+*.zip
+*.tar.gz
+.sites-local/
+*.tsbuildinfo
+artifacts/hosted-check/
