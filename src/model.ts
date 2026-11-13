@@ -25,6 +25,13 @@ export function fixtures(base: number): Notice[] {
   ];
 }
 export function urgentFixture(base: number): Notice { return {id: 'urgent-room', source: 'Teams', title: 'Công nghệ Web · Đổi phòng học', body: 'Lớp Công nghệ Web sắp bắt đầu, đổi phòng từ D3-301 sang D5-402. Giờ học giữ nguyên.', oldInfo: 'D3-301', newInfo: 'D5-402', receivedAt: new Date(base).toISOString(), read: false}; }
+export function simulationFixture(kind: 'regular' | 'assignment' | 'urgent', base: number): Notice {
+  const id = `simulation-${crypto.randomUUID()}`;
+  const receivedAt = new Date(base).toISOString();
+  if (kind === 'urgent') return {...urgentFixture(base), id};
+  if (kind === 'assignment') return {...fixtures(base)[0], id};
+  return {id, source: 'Teams', title: 'Tài liệu mới · Công nghệ Web', body: 'Giảng viên đã chia sẻ slide ôn tập mới trong mục Tệp của lớp Công nghệ Web.', receivedAt, read: false};
+}
 export function receive(state: Store, notices: Notice[]): Store {
   const incoming = notices.filter(n => state.enabled.includes(n.source) && !state.notices.some(x => x.id === n.id));
   if (!incoming.length) return state;
