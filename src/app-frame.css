@@ -83,6 +83,68 @@ footer span { font-size: 8px; }
 .interview-panel .button { padding: 10px 7px; font-size: 9px; white-space: nowrap; }
 .icon-button { min-width: 30px; }
 
+/* Stronger contrast for permission, urgent changes and supporting text. */
+.app-shell { font-weight: 500; --muted: #586a55; }
+.app-shell .button { font-weight: 600; }
+.app-shell h2, .app-shell h3 { font-weight: 700; }
+.page-intro, .source-option small, .hint, .received, .task-due,
+.task-course, .original-notice small, .notification-item p,
+.notification-source small, .sort-label, .how-it-works p {
+  color: #596b54;
+  font-weight: 500;
+}
+.privacy-note {
+  background: #edf4eb;
+  border: 1px solid #cedec9;
+  color: #38613a;
+}
+.privacy-note p { color: #4e6648; font-weight: 500; }
+.privacy-note strong { color: #2a4e2a; font-weight: 700; }
+.button.permission {
+  background: #176044;
+  border: 1px solid #176044;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 48px;
+  box-shadow: 0 3px 8px #174b3420;
+}
+.button.permission:hover { background: #114b35; border-color: #114b35; }
+.button.permission:focus-visible { outline-color: #173e2b; }
+.button.permission.granted {
+  background: #e4f2e9;
+  border-color: #8fb59b;
+  color: #164a31;
+  box-shadow: none;
+}
+.button.permission.granted:hover { background: #d9ecdf; }
+.permission.granted > span { background: #1d6845; color: #fff; font-weight: 700; }
+.urgent-section {
+  background: #fff1f2;
+  border: 1px solid #e5a5af;
+  border-left: 4px solid #c63144;
+}
+.urgent-heading { color: #b42335; }
+.urgent-heading h2 { font-size: 12px; font-weight: 700; }
+.urgent-caption { color: #9f303f; font-size: 7px; font-weight: 600; }
+.pill.danger { background: #b42335; color: #fff; font-size: 8px; font-weight: 700; }
+.urgent-card { border-top-color: #edc3ca; }
+.urgent-card h3 { color: #981b2b; font-weight: 700; }
+.urgent-card p { color: #8c3643; font-size: 11px; font-weight: 500; }
+.urgent-card p strong { color: #a0172b; font-size: 15px; font-weight: 800; }
+.urgent-section .old-room { color: #95616b; font-size: 9px; font-weight: 500; }
+.urgent-section .notice-meta { color: #8a3e4b; font-size: 9px; flex-wrap: wrap; }
+.urgent-section .source-badge { color: #7d3441; font-weight: 600; }
+.alert-arrow { background: #c63144; color: #fff; }
+.is-read .alert-arrow { background: #f6d5dc; color: #a51e32; }
+.urgent-card:hover .alert-arrow { background: #aa1b30; color: #fff; }
+.urgent-empty { color: #9b3f4e; font-weight: 500; }
+.notice-status.urgent-status { color: #b42335; font-weight: 700; }
+.stat-icon.coral { color: #b42335; background: #fce8ec; }
+.room-change { background: #fff1f2; border-color: #e8b5bf; color: #a72b40; }
+.room-change strong { color: #aa1c32; font-weight: 700; }
+.room-change s { color: #92616b; }
+
 @media (max-width: 900px) {
   .presenter-tools { width: 240px; }
   .presentation h2 { font-size: 32px; }
