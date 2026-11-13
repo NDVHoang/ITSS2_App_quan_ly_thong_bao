@@ -5,6 +5,7 @@ const key = 'nhip-hoc-mvp-v1';
 const state = (page: import('@playwright/test').Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, key);
 
 test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài tập và reset', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/');
   const panel = page.getByRole('region', { name: 'Bảng điều khiển mô phỏng' });
   await expect(panel).toBeVisible();
@@ -17,7 +18,9 @@ test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài t�
   expect(regular).toHaveLength(2);
   expect(new Set(regular.map(n => n.id)).size).toBe(2);
   await page.getByRole('button', { name: 'Tin thường', exact: true }).click();
-  await expect(page.locator('.notification-item').filter({ hasText: regular[0].title })).toHaveCount(2);
+  await page.clock.fastForward(5600);
+  await expect(page.locator('.notification-item').filter({ hasText: regular[0].title })).toHaveCount(1);
+  expect(regular[0].title).not.toBe(regular[1].title);
 
   for (const action of ['Lưu nhiệm vụ', 'Bỏ đề xuất']) {
     const before = (await state(page)).suggestions.length;
@@ -26,6 +29,8 @@ test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài t�
     expect(data.suggestions).toHaveLength(before + 1);
     const suggestion = data.suggestions.at(-1)!;
     expect(suggestion.deadline).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    await page.clock.fastForward(2800);
+    await page.locator('.suggestions-disclosure').evaluate((el:HTMLDetailsElement)=>{el.open=true;});
     await page.locator('.suggestion-card').filter({ hasText: suggestion.title }).last().click();
     await expect(page.getByLabel('Hạn nộp')).toHaveValue(suggestion.deadline);
     await page.getByRole('button', { name: action, exact: true }).click();
@@ -40,7 +45,7 @@ test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài t�
   await expect(page).toHaveURL(/#\/s01$/);
   await expect.poll(() => page.evaluate(k => localStorage.getItem(k), key)).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('unrelated-demo'))).toBe('keep');
-  await page.waitForTimeout(4500);
+  await page.clock.fastForward(4500);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Để sau', exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Gửi thông báo', exact: true })).toBeDisabled();
@@ -53,19 +58,26 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
     Object.defineProperty(window, 'vibrations', { value: calls });
     Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (pattern: unknown) => { calls.push(pattern); return true; } });
   });
+  await page.clock.install();
   await page.goto('/');
   await page.getByRole('button', { name: 'Để sau', exact: true }).click();
   // Let the existing automatic urgent notification arrive first.
-  await expect(page.locator('.urgent-card')).toHaveCount(1);
+  await page.clock.fastForward(15000);
+  await expect(page.locator('.banner-urgent')).toBeVisible();
+  await page.clock.fastForward(2800);
+  await expect(page.locator('.urgent-notification')).toHaveCount(1);
   await page.evaluate(() => { (window as unknown as { vibrations: unknown[] }).vibrations.length = 0; });
   const send = page.getByRole('button', { name: 'Gửi thông báo khẩn cấp', exact: true });
   await send.click();
-  await expect(page.locator('.urgent-card')).toHaveCount(2);
-  await expect(page.locator('.notification-item').filter({ hasText: 'URGENT' })).toHaveCount(2);
+  await expect(page.locator('.banner-urgent')).toBeVisible();
+  await page.clock.fastForward(2800);
+  await expect(page.locator('.urgent-notification')).toHaveCount(2);
+  await expect(page.locator('.urgent-notification')).toHaveCount(2);
   expect(await page.evaluate(() => (window as unknown as { vibrations: unknown[] }).vibrations)).toEqual([[200, 100, 200]]);
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }));
   await send.click();
-  await expect(page.locator('.urgent-card')).toHaveCount(3);
+  await page.clock.fastForward(2800);
+  await expect(page.locator('.urgent-notification')).toHaveCount(3);
   expect(await page.evaluate(() => (window as unknown as { vibrations: unknown[] }).vibrations)).toHaveLength(1);
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
@@ -74,11 +86,14 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await send.click();
-  await expect(page.locator('.urgent-card')).toHaveCount(4);
+  await expect(page.locator('.banner-urgent')).toBeVisible();
+  await page.clock.fastForward(2800);
+  await expect(page.locator('.urgent-notification')).toHaveCount(4);
   expect(errors).toEqual([]);
 });
 
 test('Cả ba nút gửi đều tuân theo nguồn Teams đã tắt', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/');
   await page.getByLabel('Teams', { exact: false }).uncheck();
   await page.getByRole('button', { name: 'Cấp quyền mô phỏng', exact: true }).click();

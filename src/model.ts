@@ -1,6 +1,6 @@
 export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust'] as const;
 export type Source = typeof SOURCES[number];
-export type Notice = { id: string; source: Source; title: string; body: string; receivedAt: string; read: boolean; oldInfo?: string; newInfo?: string; assignment?: { title: string; course: string; requirements: string; deadline: string } };
+export type Notice = { id: string; source: Source; title: string; body: string; receivedAt: string; read: boolean; sender?: string; oldInfo?: string; newInfo?: string; assignment?: { title: string; course: string; requirements: string; deadline: string } };
 export type Suggestion = { id: string; noticeId: string; title: string; course: string; requirements: string; deadline: string; reminder: number };
 export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string };
 export type Store = { version: 1; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
@@ -24,13 +24,20 @@ export function fixtures(base: number): Notice[] {
     { id: 'ehust-regular', source: 'eHust', title: 'Lịch đăng ký học phần học kỳ tới', body: 'Sinh viên có thể xem kế hoạch đăng ký học phần học kỳ tới trên cổng đào tạo.', receivedAt, read: true },
   ];
 }
-export function urgentFixture(base: number): Notice { return {id: 'urgent-room', source: 'Teams', title: 'Công nghệ Web · Đổi phòng học', body: 'Lớp Công nghệ Web sắp bắt đầu, đổi phòng từ D3-301 sang D5-402. Giờ học giữ nguyên.', oldInfo: 'D3-301', newInfo: 'D5-402', receivedAt: new Date(base).toISOString(), read: false}; }
+export function urgentFixture(base: number): Notice { return {id: 'urgent-room', source: 'Teams', sender: 'Giảng viên Công nghệ Web', title: 'Công nghệ Web · Đổi phòng học', body: 'Lớp Công nghệ Web sắp bắt đầu, đổi phòng từ D3-301 sang D5-402. Giờ học giữ nguyên.', oldInfo: 'D3-301', newInfo: 'D5-402', receivedAt: new Date(base).toISOString(), read: false}; }
 export function simulationFixture(kind: 'regular' | 'assignment' | 'urgent', base: number): Notice {
   const id = `simulation-${crypto.randomUUID()}`;
   const receivedAt = new Date(base).toISOString();
-  if (kind === 'urgent') return {...urgentFixture(base), id};
-  if (kind === 'assignment') return {...fixtures(base)[0], id};
-  return {id, source: 'Teams', title: 'Tài liệu mới · Công nghệ Web', body: 'Giảng viên đã chia sẻ slide ôn tập mới trong mục Tệp của lớp Công nghệ Web.', receivedAt, read: false};
+  const stamp = `${timeOnly(receivedAt)} · ${id.slice(-6)}`;
+  const sender = 'Giảng viên Công nghệ Web';
+  if (kind === 'urgent') return {...urgentFixture(base), id, title: `Đổi giờ thực hành · ${stamp}`, body: `Đổi giờ buổi thực hành từ 7:00 sang 9:00, phòng D5-402. Lượt mô phỏng ${stamp}.`, oldInfo: undefined, newInfo: undefined};
+  if (kind === 'assignment') {
+    const deadline = inputDate(base + 3 * 86400000);
+    const title = `Bài thực hành · Kiểm tra biểu mẫu · ${stamp}`;
+    const requirements = `Kiểm tra biểu mẫu đăng ký và ghi lại ba lỗi cần sửa. Lượt mô phỏng ${stamp}.`;
+    return {id, source: 'Teams', sender, title, body: `${requirements} Nộp trước ${formatDate(deadline)}.`, receivedAt, read: false, assignment: {title, course: 'Công nghệ Web', requirements, deadline}};
+  }
+  return {id, source: 'Teams', sender, title: `Tài liệu thực hành mới · ${stamp}`, body: `Đã chia sẻ hướng dẫn kiểm tra biểu mẫu trong mục Tệp. Lượt mô phỏng ${stamp}.`, receivedAt, read: false};
 }
 export function receive(state: Store, notices: Notice[]): Store {
   const incoming = notices.filter(n => state.enabled.includes(n.source) && !state.notices.some(x => x.id === n.id));

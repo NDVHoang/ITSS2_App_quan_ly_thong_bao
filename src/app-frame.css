@@ -180,3 +180,43 @@ footer span { font-size: 8px; }
   .urgent-caption { display: none; }
   .form-actions .button { padding-left: 10px; padding-right: 10px; }
 }
+
+/* Deliveries overlay the phone, never the page or bottom navigation. */
+.phone-frame { position: relative; }
+.phone-banner { position: absolute; z-index: 30; top: 8px; left: 10px; right: 10px; background: #fff; color: #253c35; border: 1px solid #c5d3c5; border-radius: 18px; padding: 14px 16px; box-shadow: 0 8px 24px #20382530; pointer-events: none; animation: phone-delivery 2.8s both; }
+.banner-source { display: flex; gap: 8px; align-items: center; font-size: 11px; margin-bottom: 8px; }
+.banner-source small { margin-left: auto; }
+.phone-banner > strong, .phone-banner > b { display: block; font-size: 12px; line-height: 1.6; }
+.phone-banner > b { font-weight: 500; }
+.phone-banner p { font-size: 11px; line-height: 1.6; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.banner-urgent { background: #b42335; color: #fff; border-color: #8c1725; }
+@keyframes phone-delivery { 0%, 100% { transform: translateY(calc(-100% - 20px)); } 10%, 88% { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .phone-banner { animation: none; } }
+.dashboard-columns { display: flex; flex-direction: column; gap: 18px; }
+.notifications-column { order: -1; }
+.primary-column details { border-top: 1px solid var(--border); padding: 14px 0; }
+.primary-column summary { cursor: pointer; font-size: 13px; font-weight: 600; min-height: 30px; }
+.primary-column details[open] summary { margin-bottom: 16px; }
+.gentle-note { display: none; }
+.notification-item.urgent-notification { background: #fff1f2; border: 1px solid #d88895; border-radius: 8px; padding: 14px 10px; margin: 10px 0; }
+.urgent-notification strong, .urgent-notification p, .urgent-notification .notification-source { color: #981b2b; }
+.page-heading h1 span::before { content: ' '; white-space: pre; }
+/* Toasts occupy their own row so they cannot cover actions or navigation. */
+.app-shell .toast { position: static; order: 0; flex-shrink: 0; margin: 6px 12px; padding: 8px 12px; width: auto; box-shadow: none; }
+.bottom-nav { order: 1; }
+.screen-s01 main { padding-top: 12px; }
+.setup { margin: 0 auto; }
+.setup > h1 { font-size: 24px; }
+.setup > .page-intro { font-size: 10px; margin: 6px 0 12px; }
+.setup-panel { padding: 12px; }
+.setup-panel .section-title { margin-bottom: 8px; }
+.source-options { gap: 6px; margin: 8px 0; }
+.source-option { padding: 8px; min-height: 48px; }
+.source-option small { margin-top: 2px; font-size: 9px; }
+.privacy-note { margin: 8px 0; padding: 8px; }
+.privacy-note p { font-size: 9px; }
+.setup-actions { margin-top: 8px; }
+.setup-panel > .back-link { margin: 6px auto 0; min-height: 30px; }
+.under-note { margin-top: 8px; }
+.screen-s01 footer { display: none; }
+@media (max-height: 760px) { .setup > .eyebrow, .setup > .page-intro, .under-note { display: none; } .setup > h1 { font-size: 20px; margin-bottom: 6px; } .source-option small { display: none; } .privacy-note p { font-size: 8px; } }
