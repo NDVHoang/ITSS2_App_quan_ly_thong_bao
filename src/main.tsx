@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, Check, CheckCheck, ChevronRight, Circle, CircleCheck, Clock3, FastForward, BatteryFull, Signal, Wifi, LayoutDashboard, Link2, ListTodo, MapPin, MessageSquare, Pencil, RotateCcw, Settings2, ShieldCheck, Sparkles, TriangleAlert, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { SOURCES, STORAGE_KEY, createStore, epoch, fireReminders, formatDate, inputDate, isUrgent, loadStore, receive, reminderKey, reminderTime, sortedTasks, startDemo, timeOnly, urgentFixture } from './model';
+import { SOURCES, STORAGE_KEY, createStore, epoch, fireReminders, formatDate, inputDate, isUrgent, loadStore, receive, reminderKey, reminderTime, sortedTasks, startDemo, timeOnly, urgentFixture, simulationFixture } from './model';
 import type { Notice, Source, Store, Suggestion, Task } from './model';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
@@ -23,6 +23,8 @@ function App() {
   const [route, setRoute] = useState(() => location.hash.slice(1) || (loadStore().onboarded ? '/s02' : '/s01'));
   const [toast, setToast] = useState('');
   const [storageError, setStorageError] = useState(false);
+  const resetPending = useRef(false);
+  const receivedIds = useRef(new Set(data.notices.map(n => n.id)));
   const mainRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const screen = route.split('/')[1];
@@ -30,7 +32,12 @@ function App() {
   const message = (text: string) => setToast(text);
   useEffect(() => { const changed = () => { setRoute(location.hash.slice(1) || '/s02'); }; window.addEventListener('hashchange', changed); return () => window.removeEventListener('hashchange', changed); }, []);
   useEffect(() => { scrollRef.current?.scrollTo(0, 0); mainRef.current?.focus({preventScroll:true}); }, [route]);
-  useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); setStorageError(false); } catch { setStorageError(true); } }, [data]);
+  useEffect(() => { try { if (resetPending.current && !data.onboarded) localStorage.removeItem(STORAGE_KEY); else { resetPending.current = false; localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } setStorageError(false); } catch { setStorageError(true); } }, [data]);
+  useEffect(() => {
+    const urgent = data.notices.some(n => !receivedIds.current.has(n.id) && isUrgent(n.body));
+    receivedIds.current = new Set(data.notices.map(n => n.id));
+    if (urgent && document.visibilityState === 'visible' && typeof navigator.vibrate === 'function') navigator.vibrate([200, 100, 200]);
+  }, [data.notices]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 4000); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => {
     if (screen !== 's02' || !data.onboarded) return;
@@ -46,7 +53,13 @@ function App() {
     go(edit ? `/s04/${draft.id}` : '/s02'); message(edit ? 'Đã cập nhật nhiệm vụ và giờ nhắc.' : 'Đã lưu nhiệm vụ. Nhịp học sẽ nhắc bạn trước hạn.');
   };
   const warp = () => { const pending = data.tasks.filter(t => !t.completed && t.notifiedFor !== reminderKey(t)).sort((a,b) => reminderTime(a) - reminderTime(b)); if (!pending.length) { message('Không có lượt nhắc mới. Hãy lưu nhiệm vụ hoặc sửa hạn nộp.'); return; } const target = Math.max(Date.now() + data.clockOffset, reminderTime(pending[0])); setData(prev => fireReminders({...prev, clockOffset: target - Date.now()}, target)); go('/s02'); message('Đã tua đến giờ nhắc gần nhất.'); };
-  const reset = () => { setData(createStore()); go('/s01'); message('Đã đặt lại demo. Sẵn sàng cho lượt trải nghiệm mới.'); };
+  const reset = () => { resetPending.current = true; setData(createStore()); go('/s01'); message('Đã đặt lại demo. Sẵn sàng cho lượt trải nghiệm mới.'); };
+  const simulate = (kind: Parameters<typeof simulationFixture>[0]) => {
+    if (!data.onboarded) return;
+    setData(prev => receive(prev, [simulationFixture(kind, Date.now() + prev.clockOffset)]));
+    go('/s02');
+    message(data.enabled.includes('Teams') ? 'Đã gửi thông báo mô phỏng từ Teams.' : 'Nguồn Teams đang tắt. Thông báo mô phỏng đã được lọc.');
+  };
   let content: React.ReactNode;
   if (screen === 's01') content = <Setup key={route} data={data} onFinish={finishSetup} onBack={() => go('/s02')}/>;
   else if (screen === 's03') {
@@ -56,7 +69,7 @@ function App() {
   } else if (screen === 's04') { const task = data.tasks.find(t => t.id === route.split('/')[2]); content = task ? <TaskDetail task={task} notice={noticeFor(task.noticeId)} onBack={() => go('/s02')} onEdit={() => go(`/s03/edit/${task.id}`)} onComplete={() => complete(task.id)}/> : <Missing go={() => go('/s02')}/>; }
   else content = <Home data={data} onSetup={() => go('/s01')} onSuggestion={id => go(`/s03/new/${id}`)} onTask={id => go(`/s04/${id}`)} onComplete={complete} onRead={id => setData(prev => ({...prev,notices:prev.notices.map(n => n.id === id ? {...n,read:true} : n)}))}/>;
   return <div className="demo-stage">
-    <aside className="presentation" aria-label="Giới thiệu bản trải nghiệm">
+    <div className="presenter-tools"><aside className="presentation" aria-label="Giới thiệu bản trải nghiệm">
       <a className="presentation-brand" href={data.onboarded ? '#/s02' : '#/s01'}><span className="brand-mark"><BookOpen size={27}/></span>nhịp học<span>.</span></a>
       <div className="presentation-kicker"><span/>KHÔNG GIAN DÀNH CHO SINH VIÊN</div>
       <h2>Một nhịp học<br/><em>nhẹ nhàng hơn.</em></h2>
@@ -64,6 +77,17 @@ function App() {
       <div className="presentation-art" aria-hidden="true"><div className="art-orbit"/><div className="art-paper"><BookOpen size={28}/><span/><span/><span/></div><span className="art-check"><Check size={24}/></span><span className="art-spark">✳</span></div>
       <div className="presentation-foot"><span className="live-dot"/>Mở bằng link · Không cần cài đặt</div>
     </aside>
+    <section className="simulation-panel panel" aria-labelledby="simulation-title">
+      <h2 id="simulation-title">Bảng điều khiển mô phỏng</h2>
+      <p>{data.onboarded ? 'Gửi từ Teams · Áp dụng bộ lọc nguồn đã bật.' : 'Hoàn tất thiết lập trong điện thoại để gửi thông báo.'}</p>
+      <div className="simulation-actions">
+        <button className="button secondary" disabled={!data.onboarded} onClick={() => simulate('regular')}><Bell size={18}/>Gửi thông báo</button>
+        <button className="button secondary" disabled={!data.onboarded} onClick={() => simulate('assignment')}><ListTodo size={18}/>Gửi thông báo bài tập</button>
+        <button className="button secondary destructive" disabled={!data.onboarded} onClick={() => simulate('urgent')}><TriangleAlert size={18}/>Gửi thông báo khẩn cấp</button>
+        <button className="button text" onClick={reset}><RotateCcw size={18}/>Đặt lại demo</button>
+      </div>
+      <small>Rung khi tab đang hiển thị và thiết bị hỗ trợ. Reset xoá dữ liệu của demo này.</small>
+    </section></div>
     <div className="device-area"><p className="device-caption">CHẠM ĐỂ TRẢI NGHIỆM</p>
     <div className={`phone-frame screen-${screen}`}>
       <div className="device-status" aria-hidden="true"><strong>9:41</strong><span className="device-camera"/><div><Signal size={14}/><Wifi size={14}/><BatteryFull size={18}/></div></div>
@@ -109,7 +133,7 @@ function Home({data,onSetup,onSuggestion,onTask,onComplete,onRead}: {data: Store
   <div className="dashboard-columns"><div className="primary-column"><section className="section-block"><SectionTitle icon={Sparkles} title="Chờ xác nhận" count={data.suggestions.length}><span className="section-caption">Từ thông báo đến việc cần làm</span></SectionTitle>{data.suggestions.length ? <div className="suggestion-list">{data.suggestions.map(s=>{const n=data.notices.find(n=>n.id===s.noticeId);return <button className="suggestion-card" key={s.id} onClick={()=>onSuggestion(s.id)}><div className="suggestion-top"><span className="course-label">{s.course}</span>{n&&<Badge source={n.source}/>}</div><h3>{s.title}</h3><p>{s.requirements}</p><div className="suggestion-bottom"><span className={s.deadline ? '' : 'needs-date'}><Clock3 size={14}/>{s.deadline ? `Hạn ${formatDate(s.deadline)}` : 'Cần bổ sung hạn nộp'}</span><span className="review-link">Kiểm tra<ArrowRight size={15}/></span></div></button>})}</div>:<Empty>Bạn đã xem hết đề xuất. Việc đã lưu nằm ngay bên dưới.</Empty>}</section>
   <section className="section-block"><SectionTitle icon={ListTodo} title="Nhiệm vụ đã lưu" count={data.tasks.length}/><div className="task-toolbar"><div className="tabs" aria-label="Lọc nhiệm vụ">{[['all','Tất cả'],['active','Cần làm'],['done','Hoàn thành']].map(([key,label])=><button className={taskFilter===key?'selected':''} aria-pressed={taskFilter===key} key={key} onClick={()=>setTaskFilter(key)}>{label}</button>)}</div><span className="sort-label"><Clock3 size={13}/>Hạn gần nhất</span></div><div className="panel task-list">{tasks.length ? tasks.map(t=><div className={`task-row ${t.completed?'completed':''}`} key={t.id}><button className="check-task" aria-label={`${t.completed ? 'Đánh dấu chưa hoàn thành' : 'Hoàn thành nhanh'}: ${t.title}`} onClick={()=>onComplete(t.id)}>{t.completed?<CircleCheck size={23}/>:<Circle size={23}/>}</button><button className="task-main" onClick={()=>onTask(t.id)}><span className="task-course">{t.course}</span><strong>{t.title}</strong><span className={`task-due ${epoch(t.deadline)<now&&!t.completed?'overdue':''}`}><Clock3 size={13}/>{formatDate(t.deadline)}{t.completed&&<span className="completed-label">Đã hoàn thành</span>}</span></button><button className="icon-button" aria-label={`Xem chi tiết: ${t.title}`} onClick={()=>onTask(t.id)}><ChevronRight size={19}/></button></div>):<Empty>{data.tasks.length ? 'Chưa có nhiệm vụ trong mục này.' : 'Chưa có nhiệm vụ nào. Xác nhận một đề xuất để bắt đầu.'}</Empty>}</div></section>
   <div className="gentle-note"><span><BookOpen size={25}/></span><p>Mỗi việc nhỏ được ghi lại,<br/><strong>là một điều bớt phải nhớ.</strong></p><span className="gentle-decoration" aria-hidden="true">✳</span></div></div>
-  <aside className="notifications-column"><section className="panel notifications"><SectionTitle icon={Bell} title="Thông báo" count={data.notices.length}/><div className="tabs notice-tabs" aria-label="Lọc thông báo">{[['all','Tất cả'],['urgent','Tin khẩn'],['normal','Tin thường']].map(([key,label])=><button key={key} className={noticeFilter===key?'selected':''} aria-pressed={noticeFilter===key} onClick={()=>setNoticeFilter(key)}>{label}</button>)}</div><div className="notification-list">{displayedNotices.length ? displayedNotices.map(n=><button key={n.id} className={`notification-item ${open===n.id?'opened':''}`} onClick={()=>setOpen(open===n.id?null:n.id)} aria-expanded={open===n.id}><SourceIcon source={n.source}/><div><span className="notification-source">{n.source}<small>{timeOnly(n.receivedAt)}</small></span><strong>{n.title}</strong><p>{n.body}</p><span className={`notice-status ${isUrgent(n.body)?'urgent-status':''}`}>{isUrgent(n.body)?'Ưu tiên cao':'Thông báo thường'}{!n.read&&<i/>}</span></div></button>):<p className="mini-empty">Chưa có thông báo trong mục này.</p>}</div><div className="notification-foot"><span className="live-dot"/>Cập nhật từ các nguồn đã bật</div></section><div className="how-it-works"><ShieldCheck size={18}/><p><strong>Bạn luôn là người quyết định</strong>Đề xuất chỉ trở thành nhiệm vụ sau khi bạn kiểm tra và lưu.</p></div></aside></div></>;
+  <aside className="notifications-column"><section className="panel notifications"><SectionTitle icon={Bell} title="Thông báo" count={data.notices.length}/><div className="tabs notice-tabs" aria-label="Lọc thông báo">{[['all','Tất cả'],['urgent','Tin khẩn'],['normal','Tin thường']].map(([key,label])=><button key={key} className={noticeFilter===key?'selected':''} aria-pressed={noticeFilter===key} onClick={()=>setNoticeFilter(key)}>{label}</button>)}</div><div className="notification-list">{displayedNotices.length ? displayedNotices.map(n=><button key={n.id} className={`notification-item ${open===n.id?'opened':''}`} onClick={()=>setOpen(open===n.id?null:n.id)} aria-expanded={open===n.id}><SourceIcon source={n.source}/><div><span className="notification-source">{n.source}<small>{timeOnly(n.receivedAt)}</small></span><strong>{n.title}</strong><p>{n.body}</p><span className={`notice-status ${isUrgent(n.body)?'urgent-status':''}`}>{isUrgent(n.body)?'URGENT · Ưu tiên cao':'Thông báo thường'}{!n.read&&<i/>}</span></div></button>):<p className="mini-empty">Chưa có thông báo trong mục này.</p>}</div><div className="notification-foot"><span className="live-dot"/>Cập nhật từ các nguồn đã bật</div></section><div className="how-it-works"><ShieldCheck size={18}/><p><strong>Bạn luôn là người quyết định</strong>Đề xuất chỉ trở thành nhiệm vụ sau khi bạn kiểm tra và lưu.</p></div></aside></div></>;
 }
 function Original({notice}: {notice?:Notice}) { return notice ? <div className="original-notice"><div><MessageSquare size={17}/><strong>Thông báo gốc</strong><Badge source={notice.source}/></div><p>{notice.body}</p><small>Nhận lúc {formatDate(Date.parse(notice.receivedAt))}</small></div> : null; }
 function TaskForm({item,notice,edit,now,onSave,onCancel,onDrop}: {item:Suggestion;notice?:Notice;edit:boolean;now:number;onSave:(draft:Suggestion)=>void;onCancel:()=>void;onDrop:()=>void}) {
