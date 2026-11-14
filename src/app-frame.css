@@ -200,7 +200,17 @@ footer span { font-size: 8px; }
 .gentle-note { display: none; }
 .notification-item.urgent-notification { background: #fff1f2; border: 1px solid #d88895; border-radius: 8px; padding: 14px 10px; margin: 10px 0; }
 .urgent-notification strong, .urgent-notification p, .urgent-notification .notification-source { color: #981b2b; }
-.page-heading h1 span::before { content: ' '; white-space: pre; }
+.overview-stats > .pending-stat { display: flex; align-items: flex-start; gap: 8px; padding: 0 10px; border: 0; border-right: 1px solid #edf0ec; background: transparent; text-align: left; }
+.pending-stat:hover { background: #fff7e6; }
+.suggestions-disclosure { background: #fff8eb; border: 1px solid #d9b56d; border-radius: 10px; padding: 14px; margin-bottom: 20px; }
+.suggestions-disclosure > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; color: #79520c; font-size: 14px; font-weight: 700; min-height: 36px; list-style: none; }
+.suggestions-disclosure > summary::-webkit-details-marker { display: none; }
+.suggestions-disclosure > summary::after { content: '+'; margin-left: auto; font-size: 20px; }
+.suggestions-disclosure[open] > summary::after { content: '−'; }
+.pending-count { background: #8a5808; color: #fff; padding: 3px 8px; border-radius: 12px; font-size: 11px; }
+.suggestions-disclosure[open] > summary { margin-bottom: 14px; }
+.suggestions-disclosure .section-title { display: none; }
+.suggestions-disclosure .section-block { margin-bottom: 0; }
 /* Toasts occupy their own row so they cannot cover actions or navigation. */
 .app-shell .toast { position: static; order: 0; flex-shrink: 0; margin: 6px 12px; padding: 8px 12px; width: auto; box-shadow: none; }
 .bottom-nav { order: 1; }

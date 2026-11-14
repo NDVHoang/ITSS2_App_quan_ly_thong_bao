@@ -10,6 +10,23 @@ async function storage(page:Page) {return page.evaluate(k=>JSON.parse(localStora
 async function shot(page:Page, name:string) {await page.locator('.app-scroll').evaluate(el=>{el.scrollTop=0;});const dir=process.env.DEMO_URL?'artifacts/hosted-check/screenshots':'artifacts/screenshots';await page.screenshot({path:`${dir}/${test.info().project.name}-${name}.png`,fullPage:true});}
 async function noOverflow(page:Page) {expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);expect(await page.locator('.app-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);}
 
+test('S02 ưu tiên chờ xác nhận, mở mặc định và truy cập từ thống kê',async({page})=>{
+  await skip(page);
+  await expect(page.locator('.page-heading')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Thiết lập nguồn và quyền'})).toHaveCount(0);
+  const pending=page.locator('.suggestions-disclosure');
+  await expect(pending).toHaveAttribute('open','');
+  expect(await pending.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('.notifications')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await pending.locator('summary').click();
+  await expect(pending).not.toHaveAttribute('open','');
+  await page.getByRole('button',{name:/Chờ bạn xác nhận/}).click();
+  await expect(pending).toHaveAttribute('open','');
+  await expect(pending.locator('summary')).toBeFocused();
+  await noOverflow(page);await shot(page,'s02-pending');
+  await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();
+  await expect(page).toHaveURL(/#\/s01$/);
+});
+
 test('Banner hiện trước timeline, xếp hàng các lần gửi và không có toast gửi',async({page})=>{
   await page.clock.install();await skip(page);
   const panel=page.getByRole('region',{name:'Bảng điều khiển mô phỏng'});
@@ -57,8 +74,8 @@ test('T1: tự nhận tin khẩn, xem phòng mới và đánh dấu đọc tại
 test('Nguồn Teams bị tắt: lọc tin mới; cấu hình tự lưu',async({page})=>{
   await page.clock.install();await page.goto('/');await page.getByLabel('Teams',{exact:false}).uncheck();await page.getByRole('button',{name:'Cấp quyền mô phỏng',exact:true}).click();await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
   await page.clock.fastForward(18000);expect((await storage(page)).notices.some((n:any)=>n.source==='Teams')).toBe(false);await expect(page.locator('.urgent-notification')).toHaveCount(0);
-  await page.getByRole('button',{name:'Thiết lập nguồn và quyền'}).click();await expect(page.getByLabel('Teams',{exact:false})).not.toBeChecked();await page.getByLabel('Teams',{exact:false}).check();await page.getByRole('button',{name:'Quay lại trang chủ'}).click();expect((await storage(page)).enabled).toContain('Teams');
-  await page.getByRole('button',{name:'Thiết lập nguồn và quyền'}).click();await expect(page.getByLabel('Teams',{exact:false})).toBeChecked();await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();await page.clock.fastForward(18000);await expect(page.locator('.urgent-notification')).toBeVisible();
+  await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();await expect(page.getByLabel('Teams',{exact:false})).not.toBeChecked();await page.getByLabel('Teams',{exact:false}).check();await page.getByRole('button',{name:'Quay lại trang chủ'}).click();expect((await storage(page)).enabled).toContain('Teams');
+  await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();await expect(page.getByLabel('Teams',{exact:false})).toBeChecked();await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();await page.clock.fastForward(18000);await expect(page.locator('.urgent-notification')).toBeVisible();
 });
 
 test('T2: lưu S03 về S02, chỉnh sửa từ S04, tua nhắc, hoàn thành đồng bộ',async({page})=>{
@@ -76,7 +93,7 @@ test('Hạn mơ hồ, lỗi tại chỗ, hủy/quay lại và bỏ đề xuất 
   await page.getByLabel('Tên nhiệm vụ').fill('');await page.getByLabel('Yêu cầu').fill('Giữ nguyên nội dung đã nhập');await page.getByRole('button',{name:'Lưu nhiệm vụ',exact:true}).click();await expect(page).toHaveURL(/#\/s03\/new\//);await expect(page.getByText('Hãy nhập tên nhiệm vụ.',{exact:true})).toBeVisible();await expect(page.getByText('Hãy nhập đầy đủ ngày và giờ hợp lệ.',{exact:true})).toBeVisible();await expect(page.getByLabel('Yêu cầu')).toHaveValue('Giữ nguyên nội dung đã nhập');
   await page.getByLabel('Tên nhiệm vụ').fill('Tên tạm');await page.getByLabel('Hạn nộp').fill('2020-01-01T10:00');await page.getByRole('button',{name:'Lưu nhiệm vụ',exact:true}).click();await expect(page.getByText('Hạn nộp cần ở sau thời gian hiện tại của demo.')).toBeVisible();
   await page.getByRole('button',{name:'Hủy',exact:true}).click();await proposal(page,true);await expect(page.getByLabel('Tên nhiệm vụ')).toHaveValue(original);await expect(page.getByLabel('Hạn nộp')).toHaveValue('');await page.getByRole('button',{name:'Quay lại trang chủ',exact:true}).click();expect((await storage(page)).suggestions).toHaveLength(2);
-  await proposal(page,true);await page.getByRole('button',{name:'Bỏ đề xuất',exact:true}).click();await expect(page).toHaveURL(/#\/s02$/);expect((await storage(page)).suggestions).toHaveLength(1);await page.reload();expect((await storage(page)).suggestions).toHaveLength(1);await page.getByRole('button',{name:'Thiết lập nguồn và quyền'}).click();await page.getByRole('button',{name:'Để sau',exact:true}).click();expect((await storage(page)).suggestions).toHaveLength(1);expect((await storage(page)).notices.filter((n:any)=>n.id==='unclear-assignment')).toHaveLength(1);
+  await proposal(page,true);await page.getByRole('button',{name:'Bỏ đề xuất',exact:true}).click();await expect(page).toHaveURL(/#\/s02$/);expect((await storage(page)).suggestions).toHaveLength(1);await page.reload();expect((await storage(page)).suggestions).toHaveLength(1);await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();await page.getByRole('button',{name:'Để sau',exact:true}).click();expect((await storage(page)).suggestions).toHaveLength(1);expect((await storage(page)).notices.filter((n:any)=>n.id==='unclear-assignment')).toHaveLength(1);
 });
 
 test('Bổ sung hạn, sắp xếp, hoàn thành nhanh và đặt lại toàn bộ demo',async({page})=>{
