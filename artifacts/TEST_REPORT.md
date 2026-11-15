@@ -1,35 +1,37 @@
 # Kết quả kiểm thử MVP Nhịp học
 
-Ngày: 12/11/2026. Stack: React 19, TypeScript, Vite 6. Trình duyệt: Microsoft Edge, chạy Playwright headless bằng các context riêng tư mới.
+Ngày kiểm chứng: 15/11/2026. Nhánh: `fix/pr3-followup-ui-polish`, PR #4 (đang mở).
+Stack: React 19, TypeScript, Vite 6. Trình duyệt: Microsoft Edge headless qua Playwright, context riêng cho từng test.
 
-Bản giao diện cuối là app mobile bọc trong web: khung điện thoại 430 px trên desktop; toàn màn hình ở mobile. Cuộn diễn ra trong app; thanh đầu và điều hướng dưới giữ nguyên vị trí.
+## Lệnh và kết quả thực tế
 
-## Kiểm tra build
+- `npm ci`: thành công; audit báo 0 vulnerabilities.
+- `npm run build`: thành công (TypeScript và Vite).
+- `npm test`: **30 passed (2.7m)**, không thất bại hoặc bỏ qua.
+- Có **15 test case**: `tests/demo.spec.ts` có **12**, `tests/simulation.spec.ts` có **3**.
+- `playwright.config.ts` chạy 2 project: desktop 1440×1000 và mobile 390×844. Tổng: **15 × 2 = 30 lượt chạy**, không phải 26.
 
-`npm run build` chạy kiểm tra TypeScript và tạo thành công thư mục `dist/`. Font được đóng gói cục bộ. Không có dịch vụ API, database hoặc quyền thông báo thật.
+## Phạm vi bộ kiểm thử hiện tại
 
-## Bộ kiểm thử tự động
+| File | Test case | Nội dung |
+| --- | ---: | --- |
+| `tests/demo.spec.ts` | 12 | Bố cục S02 và thống kê mở đề xuất; một tiêu đề chờ xác nhận; banner không che thống kê; S01 và tự lưu nguồn; nhận khẩn sau 15 giây, đọc/lọc; lưu/sửa/hủy/bỏ nhiệm vụ; hạn nhập; reset; quy tắc phân loại/chống trùng/nhắc hạn; khung điện thoại và đồng hồ |
+| `tests/simulation.spec.ts` | 3 | Panel ngoài điện thoại, gửi lặp/lưu/bỏ/reset; rung hai nhịp và không có API rung; cả ba nút tuân theo lọc nguồn Teams |
 
-16 kiểm thử: 8 nhóm chạy trên desktop 1440×1000 và mobile 390×844.
+## Kiểm chứng lỗi (4): khoảng trắng
 
-| Nhóm | Kiểm tra | Desktop | Mobile |
-| --- | --- | --- | --- |
-| T1 | Tin Teams tự tới sau 4 giây ở S02; mở phòng cũ/mới D3-301 → D5-402; nguồn, thời gian; đánh dấu đọc; tải lại giữ trạng thái; lọc tin khẩn/tin thường | Đạt | Đạt |
-| Nguồn | Tắt Teams chặn tin mới; mở lại S01 phản ánh cấu hình đã lưu; quay lại bỏ thay đổi; bật lại Teams nhận được tin | Đạt | Đạt |
-| T2 | Đề xuất điền sẵn; đổi hạn và mốc nhắc; lưu mới về S02; mở S04; hủy giữ dữ liệu cũ; chỉnh sửa lưu về S04; reload; tua nhắc; hoàn thành và đồng bộ S02 | Đạt | Đạt |
-| Dữ liệu nhập | Hạn mơ hồ để trống; thiếu tên/hạn báo lỗi tại chỗ; giữ yêu cầu đã nhập; từ chối hạn quá khứ; hủy/quay lại giữ đề xuất; bỏ đề xuất không sinh lại | Đạt | Đạt |
-| Danh sách/reset | Bổ sung hạn cho tin mơ hồ; hai nhiệm vụ sắp theo hạn gần nhất; hoàn thành nhanh ở S02; reload; đặt lại sạch dữ liệu và chạy lại cảnh báo | Đạt | Đạt |
-| Thiết lập | Để sau dùng nguồn mặc định; tiếp tục yêu cầu quyền mô phỏng; tắt toàn bộ nguồn không nhận tin; mặc định không có điều khiển phỏng vấn | Đạt | Đạt |
-| Quy tắc dữ liệu | Nhận từ khóa đổi phòng/đổi giờ/hủy; mỗi tin một đề xuất; thời điểm trước và đúng giờ nhắc; không nhắc lặp; không nhắc việc hoàn thành | Đạt | Đạt |
-| Vỏ app/thời gian | Desktop vẫn là app 430 px; mobile toàn chiều rộng; đồng hồ chạy tới giờ nhắc tự phát cảnh báo; hoàn thành loại khỏi nhắc; không tràn ngang app hoặc trang | Đạt | Đạt |
+Đã kiểm tra render trên cả hai project bằng assertion trong test hiện có, không thêm test case mới:
 
-## Kiểm tra thị giác
+- Nút S01 có text chính xác `Quay lại trang chủ`.
+- Dòng thông báo gốc ở S03 khớp `Nhận lúc` + khoảng trắng + thời gian.
+- Cuộn tới `#deadline-help`, xác nhận đang hiển thị và có text chính xác: `Đối chiếu với thông báo gốc và sửa nếu cần. Giờ Việt Nam (UTC+7).`.
+- Đã xem ảnh S03 sau khi cuộn ở cả desktop/mobile: `artifacts/screenshots/desktop-s03-spacing.png` và `artifacts/screenshots/mobile-s03-spacing.png`.
 
-Ảnh chụp S01, S02, S03 và S04 ở cả hai kích thước nằm trong `artifacts/screenshots/`. Đã kiểm tra bố cục app, khung desktop, nội dung phòng mới, biểu mẫu, nút hành động và trạng thái nhiệm vụ. Các nội dung dài cuộn trong app.
+Cả ba chuỗi **đã kiểm tra, đã có khoảng trắng trên main**. Không sửa code giao diện cho lỗi (4); chỉ bổ sung assertion và ảnh chứng cứ. Không thay đổi `receive()`, dữ liệu hoặc phân loại.
 
-## Giới hạn
+## Giới hạn và trạng thái
 
-- Mobile được kiểm tra bằng viewport và thao tác chạm mô phỏng của Edge, không phải thiết bị Android/iOS vật lý.
-- Quyền đọc, phân loại dữ liệu mẫu và lời nhắc là mô phỏng trong trình duyệt. Không phát push khi đóng trang.
-- Dữ liệu giữa các thiết bị độc lập. Không có đăng nhập hoặc đồng bộ máy chủ.
-- Kết quả xác minh URL đã xuất bản được bàn giao riêng sau khi triển khai.
+- Mobile là mô phỏng viewport/touch trong Edge, không phải thiết bị Android/iOS thật. Chưa kiểm tra Safari iOS hoặc rung trên phần cứng.
+- Quyền và thông báo là mô phỏng; không có push khi đóng trang hay đồng bộ máy chủ.
+- Kiểm thử trên local, không xác nhận deployment Vercel.
+- Chờ test local; KHÔNG merge.
