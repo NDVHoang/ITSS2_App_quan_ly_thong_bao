@@ -27,6 +27,31 @@ test('S02 ưu tiên chờ xác nhận, mở mặc định và truy cập từ th
   await expect(page).toHaveURL(/#\/s01$/);
 });
 
+test('Follow-up: một tiêu đề, thống kê đều, banner và toast không đè thao tác',async({page})=>{
+  await page.clock.install();await skip(page);
+  await expect(page.locator('.suggestions-disclosure')).toHaveText(/Chờ xác nhận\s+2/);
+  await expect(page.locator('.suggestions-disclosure .section-title')).toHaveCount(0);
+  const cells=page.locator('.overview-stats > :not(.source-stat)');
+  expect(await cells.evaluateAll(els=>new Set(els.map(el=>getComputedStyle(el).flexDirection)).size)).toBe(1);
+  for(const name of ['Gửi thông báo','Gửi thông báo khẩn cấp']) {
+    await page.getByRole('button',{name,exact:true}).click();await page.clock.fastForward(500);
+    const banner=await page.locator('.phone-banner').boundingBox();
+    const stats=await page.locator('.overview-stats').boundingBox();
+    const frame=await page.locator('.phone-frame').boundingBox();
+    expect(banner!.y).toBeGreaterThanOrEqual(frame!.y);
+    expect(banner!.y+banner!.height).toBeLessThanOrEqual(stats!.y);
+    await shot(page,name==='Gửi thông báo'?'banner-regular':'banner-urgent');
+    await page.clock.fastForward(2300);
+  }
+  await page.getByRole('region',{name:'Bảng điều khiển mô phỏng'}).getByRole('button',{name:'Đặt lại demo',exact:true}).click();
+  await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
+  await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();
+  const scroll=await page.locator('.app-scroll').boundingBox();
+  for(const locator of [page.locator('.setup h1'),page.getByRole('button',{name:'Tiếp tục',exact:true})]) {
+    const box=await locator.boundingBox();expect(box!.y).toBeGreaterThanOrEqual(scroll!.y);expect(box!.y+box!.height).toBeLessThanOrEqual(scroll!.y+scroll!.height);
+  }
+});
+
 test('Banner hiện trước timeline, xếp hàng các lần gửi và không có toast gửi',async({page})=>{
   await page.clock.install();await skip(page);
   const panel=page.getByRole('region',{name:'Bảng điều khiển mô phỏng'});
