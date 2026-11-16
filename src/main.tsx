@@ -9,6 +9,7 @@ import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource/be-vietnam-pro/800.css';
+import { SimulationControl } from './SimulationControl';
 import './style.css';
 import './app-frame.css';
 
@@ -115,6 +116,7 @@ function App() {
         {interview && <section className="interview-panel" aria-label="Chế độ phỏng vấn"><div><strong>Chế độ phỏng vấn</strong><small>Đồng hồ mô phỏng: {formatDate(Date.now()+data.clockOffset)}</small></div><button className="button secondary" onClick={warp}><FastForward size={16}/>Tua đến giờ nhắc</button><button className="button secondary" onClick={reset}><RotateCcw size={16}/>Đặt lại demo</button></section>}
         <footer>nhịp học. <span>Việc học trong tầm tay</span></footer>
       </main></div>
+      <SimulationControl onboarded={data.onboarded} teamsEnabled={data.enabled.includes('Teams')} onSimulate={simulate} onReset={reset}/>
       {data.onboarded && (screen === 's01' || screen === 's02') && <nav className="bottom-nav" aria-label="Điều hướng ứng dụng"><a href="#/s02" className={screen === 's02' ? 'active' : ''} aria-current={screen === 's02' ? 'page' : undefined}><LayoutDashboard size={21}/><span>Trang chủ</span></a><a href="#/s01" className={screen === 's01' ? 'active' : ''} aria-current={screen === 's01' ? 'page' : undefined}><Settings2 size={21}/><span>Nguồn tin</span></a></nav>}
 
       </div><div className="device-home" aria-hidden="true"><span/></div>
