@@ -27,6 +27,31 @@ test('S02 ưu tiên chờ xác nhận, mở mặc định và truy cập từ th
   await expect(page).toHaveURL(/#\/s01$/);
 });
 
+test('Follow-up: một tiêu đề, thống kê đều, banner và toast không đè thao tác',async({page})=>{
+  await page.clock.install();await skip(page);
+  await expect(page.locator('.suggestions-disclosure')).toHaveText(/Chờ xác nhận\s+2/);
+  await expect(page.locator('.suggestions-disclosure .section-title')).toHaveCount(0);
+  const cells=page.locator('.overview-stats > :not(.source-stat)');
+  expect(await cells.evaluateAll(els=>new Set(els.map(el=>getComputedStyle(el).flexDirection)).size)).toBe(1);
+  for(const name of ['Gửi thông báo','Gửi thông báo khẩn cấp']) {
+    await page.getByRole('button',{name,exact:true}).click();await page.clock.fastForward(500);
+    const banner=await page.locator('.phone-banner').boundingBox();
+    const stats=await page.locator('.overview-stats').boundingBox();
+    const frame=await page.locator('.phone-frame').boundingBox();
+    expect(banner!.y).toBeGreaterThanOrEqual(frame!.y);
+    expect(banner!.y+banner!.height).toBeLessThanOrEqual(stats!.y);
+    await shot(page,name==='Gửi thông báo'?'banner-regular':'banner-urgent');
+    await page.clock.fastForward(2300);
+  }
+  await page.getByRole('region',{name:'Bảng điều khiển mô phỏng'}).getByRole('button',{name:'Đặt lại demo',exact:true}).click();
+  await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
+  await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();
+  const scroll=await page.locator('.app-scroll').boundingBox();
+  for(const locator of [page.locator('.setup h1'),page.getByRole('button',{name:'Tiếp tục',exact:true})]) {
+    const box=await locator.boundingBox();expect(box!.y).toBeGreaterThanOrEqual(scroll!.y);expect(box!.y+box!.height).toBeLessThanOrEqual(scroll!.y+scroll!.height);
+  }
+});
+
 test('Banner hiện trước timeline, xếp hàng các lần gửi và không có toast gửi',async({page})=>{
   await page.clock.install();await skip(page);
   const panel=page.getByRole('region',{name:'Bảng điều khiển mô phỏng'});
@@ -74,12 +99,17 @@ test('T1: tự nhận tin khẩn, xem phòng mới và đánh dấu đọc tại
 test('Nguồn Teams bị tắt: lọc tin mới; cấu hình tự lưu',async({page})=>{
   await page.clock.install();await page.goto('/');await page.getByLabel('Teams',{exact:false}).uncheck();await page.getByRole('button',{name:'Cấp quyền mô phỏng',exact:true}).click();await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
   await page.clock.fastForward(18000);expect((await storage(page)).notices.some((n:any)=>n.source==='Teams')).toBe(false);await expect(page.locator('.urgent-notification')).toHaveCount(0);
-  await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();await expect(page.getByLabel('Teams',{exact:false})).not.toBeChecked();await page.getByLabel('Teams',{exact:false}).check();await page.getByRole('button',{name:'Quay lại trang chủ'}).click();expect((await storage(page)).enabled).toContain('Teams');
+  await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();await expect(page.getByLabel('Teams',{exact:false})).not.toBeChecked();await page.getByLabel('Teams',{exact:false}).check();await expect(page.getByRole('button',{name:'Quay lại trang chủ',exact:true})).toHaveText('Quay lại trang chủ');await page.getByRole('button',{name:'Quay lại trang chủ'}).click();expect((await storage(page)).enabled).toContain('Teams');
   await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();await expect(page.getByLabel('Teams',{exact:false})).toBeChecked();await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();await page.clock.fastForward(18000);await expect(page.locator('.urgent-notification')).toBeVisible();
 });
 
 test('T2: lưu S03 về S02, chỉnh sửa từ S04, tua nhắc, hoàn thành đồng bộ',async({page})=>{
   await skip(page,true);await proposal(page);await expect(page.getByLabel('Tên nhiệm vụ')).toHaveValue('Thiết kế giao diện trang đăng nhập');await expect(page.getByRole('radio',{name:'1 giờ',exact:true})).toBeChecked();
+  await expect(page.locator('.original-notice small')).toHaveText(/^Nhận lúc\s+\d/);
+  await page.locator('#deadline-help').scrollIntoViewIfNeeded();
+  await expect(page.locator('#deadline-help')).toBeVisible();
+  await expect(page.locator('#deadline-help')).toHaveText('Đối chiếu với thông báo gốc và sửa nếu cần. Giờ Việt Nam (UTC+7).');
+  await page.screenshot({path:`artifacts/screenshots/${test.info().project.name}-s03-spacing.png`,fullPage:true});
   const deadline=inputDate(Date.now()+5*86400000);await page.getByLabel('Tên nhiệm vụ').fill('Nộp giao diện đăng nhập');await page.getByLabel('Hạn nộp').fill(deadline);await page.getByRole('radio',{name:'1 ngày',exact:true}).check();await noOverflow(page);await shot(page,'s03-confirm');await page.getByRole('button',{name:'Lưu nhiệm vụ',exact:true}).click();await expect(page).toHaveURL(/#\/s02$/);
   await page.locator('.tasks-disclosure').evaluate((el:HTMLDetailsElement)=>{el.open=true;});await page.getByRole('button',{name:/Công nghệ Web Nộp giao diện đăng nhập/}).click();await expect(page).toHaveURL(/#\/s04\//);await expect(page.getByText('Nhắc trước 1 ngày',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();await page.getByLabel('Tên nhiệm vụ').fill('Bản chỉnh sửa chưa lưu');await page.getByRole('button',{name:'Hủy',exact:true}).click();await expect(page).toHaveURL(/#\/s04\//);await expect(page.getByRole('heading',{name:'Nộp giao diện đăng nhập',exact:true})).toBeVisible();
