@@ -1,3 +1,17 @@
+/* Simulation controls reserve a small dock so no app action is covered. */
+.simulation-dock { height: 52px; flex-shrink: 0; display: flex; justify-content: flex-end; align-items: center; padding: 4px 12px; }
+.virtual-home { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid #ffffffb3; background: #35403ee0; color: #fff; opacity: .58; box-shadow: 0 3px 10px #17262324; backdrop-filter: blur(12px); cursor: pointer; }
+.virtual-home:hover, .virtual-home:active, .virtual-home:focus-visible, .virtual-home[aria-expanded="true"] { opacity: 1; }
+.virtual-home:focus-visible { outline: 3px solid #176044; outline-offset: 2px; }
+.simulation-shade { position: absolute; inset: 0; z-index: 5; background: #25352c12; }
+.phone-simulation { position: absolute; right: 12px; bottom: 58px; width: min(320px, calc(100% - 24px)); max-height: calc(100% - 74px); overflow-y: auto; padding: 16px; border: 1px solid #ffffffd9; border-radius: 20px; background: #edf2edeF; backdrop-filter: blur(18px); box-shadow: 0 10px 30px #1f312b30; color: #253c35; }
+.app-shell:has(.bottom-nav) .phone-simulation { bottom: calc(124px + env(safe-area-inset-bottom)); max-height: calc(100% - 140px - env(safe-area-inset-bottom)); }
+.phone-simulation-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.phone-simulation-heading h2 { font-size: 16px; }
+.phone-simulation-heading small, .phone-simulation > p { font-size: 11px; line-height: 1.7; color: #4d6055; }
+.phone-simulation-heading .icon-button { min-width: 44px; min-height: 44px; }
+.phone-simulation > p { margin-top: 8px; }
+.phone-simulation .button { min-height: 44px; font-size: 12px; }
 /* The web wrapper presents the same mobile app on desktop and phone. */
 :root { background: #edf0e8; }
 .demo-stage {
