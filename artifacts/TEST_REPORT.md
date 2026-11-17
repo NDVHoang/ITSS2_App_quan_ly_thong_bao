@@ -1,40 +1,45 @@
-# Kết quả kiểm thử MVP Nhịp học
+# Kiểm thử AI backend và điều khiển demo
 
-Ngày kiểm chứng: 16/11/2026. Nhánh: `feat/virtual-home-button`, base `origin/main` tại `7c70921`.
-Stack: React 19, TypeScript, Vite 6. Trình duyệt: Microsoft Edge headless qua Playwright, context riêng cho từng test.
+Ngày: 17/11/2026. Nhánh `feat/ai-backend-and-demo-controls`, tạo từ `origin/main` tại `9a43fe3`.
 
-## Lệnh và kết quả thực tế
+## Lệnh đã chạy
 
-- `npm ci`: thành công, 77 packages được cài. Không ghi nhận kết quả audit chi tiết trong output nên không khẳng định số vulnerabilities.
-- `npm run build`: thành công (TypeScript và Vite 6.4.6).
-- `DEMO_URL=http://127.0.0.1:4183 npm test`: **34 passed (2.4m)**, không thất bại hoặc bỏ qua.
-- Có **17 test case**: `tests/demo.spec.ts` có **12**, `tests/simulation.spec.ts` có **3**, `tests/virtual-home.spec.ts` có **2**.
-- Hai project: desktop 1440×1000 và mobile 390×844. Tổng: **17 × 2 = 34 lượt chạy**.
+- Root `npm ci`: thành công, 77 packages, audit 0 vulnerabilities. Lần đầu bị Windows khóa binary Rollup do Vite đang chạy; đã dừng Vite của phiên và chạy lại thành công.
+- Root `npm run build`: thành công, TypeScript strict + Vite 6.4.6, 1587 modules.
+- `cd server; npm ci`: thành công, 55 packages, audit 0 vulnerabilities.
+- Server `npm run build`: thành công.
+- Server `npm test`: Vitest 5.1.0, **13/13 passed**, 3 files; không gọi AI thật.
+- `npx playwright test tests/ai-controls.spec.ts`: **16/16 passed** desktop/mobile.
+- Root `npm test`: **50/50 passed (3.9 phút)** ở lượt full cuối, không failed/skipped.
+- `git diff --check`: không có lỗi whitespace.
 
-## Phạm vi kiểm thử
+Lượt full đầu: 45 passed, 5 failed. Nguyên nhân là hai selector test đổi nhầm khi đổi tên trường dữ liệu và bốn lựa chọn nhắc giờ làm tràn form S03. Đã sửa selector và cho lựa chọn nhắc giờ xuống dòng; không bỏ assertion kiểm tra tràn ngang.
 
-| File | Test case | Nội dung |
-| --- | ---: | --- |
-| `tests/demo.spec.ts` | 12 | Thống kê/chờ xác nhận; banner/toast không đè thao tác; S01, nguồn tự lưu; nhận/đọc/lọc tin; lưu/sửa/hủy/bỏ nhiệm vụ; hạn nhập; reset; phân loại/chống trùng/nhắc hạn; khung điện thoại và đồng hồ |
-| `tests/simulation.spec.ts` | 3 | Bảng ngoài giữ nguyên: gửi lặp/lưu/bỏ/reset; rung hai nhịp và không có API rung; lọc nguồn Teams |
-| `tests/virtual-home.spec.ts` | 2 | Nút trên S01/S02/S03; không đè vùng cuộn/điều hướng/banner; mở/đóng X, ngoài, Escape và trả focus; disable khi chưa thiết lập; gửi thường vào timeline, khẩn hiện banner đỏ, bài tập vào S03, reset; chung state lọc Teams |
+## Phạm vi
 
-## Screenshot
+25 test case × desktop 1440×1000 và mobile 390×844, Microsoft Edge headless. Vite local cổng 4173 chạy với `VITE_API_BASE_URL=http://127.0.0.1:9999` để Playwright chặn/mock API; không có AI thật.
 
-Được chụp bằng Playwright trong test, theo quy ước `artifacts/screenshots/`:
+- 17 case cũ: demo, mô phỏng ngoài/trong điện thoại, lưu/sửa/bỏ nhiệm vụ, lời nhắc, nguồn, reset, keyboard/focus và bố cục.
+- 8 case mới: model v2, không migrate v1, chờ xác nhận đóng; nguồn tự nhập và nội dung bắt buộc; AI tạo lịch chờ xác nhận; khẩn theo AI và banner 5 giây; đổi phòng/giờ/hủy và lịch sử; không khớp không tạo lịch; lỗi/độ tin cậy thấp/sai schema fallback regex; tóm tắt/loading/mở gốc/ba mốc/đủ tiêu đề khi lỗi/mốc trống không gọi API.
+- 13 server tests: config bắt buộc, health/CORS, body/input/rate limit, validated classification, model sai schema, lỗi AI, summary thiếu ID, giới hạn 50, JSON fallback retry. Transport mock xác nhận request thực dùng `json_schema` rồi `json_object`.
 
-- [Desktop — nút nổi](screenshots/desktop-virtual-home.png)
-- [Desktop — panel mở](screenshots/desktop-virtual-home-panel.png)
-- [Mobile — nút nổi](screenshots/mobile-virtual-home.png)
-- [Mobile — panel mở](screenshots/mobile-virtual-home-panel.png)
+## Ảnh
 
-Đã xem ảnh desktop nút nổi và mobile panel mở: thống kê vẫn đọc được, nút ở phía trên điều hướng, bảng ngoài còn nguyên. Ảnh S03 spacing desktop/mobile được test cũ cập nhật theo layout có dải điều khiển mới; assertions khoảng trắng vẫn pass.
+Ảnh cũ được cập nhật theo quy ước `artifacts/screenshots/`. Ảnh mới:
 
-## Thiết kế và giới hạn
+- [Desktop banner tối](screenshots/desktop-ai-dark-banner.png)
+- [Mobile banner tối](screenshots/mobile-ai-dark-banner.png)
+- [Desktop tóm tắt](screenshots/desktop-ai-summary.png)
+- [Mobile tóm tắt](screenshots/mobile-ai-summary.png)
 
-- Nút 44px, opacity .58; panel kính mờ gắn trong app-shell, hiển thị trên tất cả route. Dành dải 52px phía trên điều hướng để không che nội dung/nút chính; vùng cuộn vì vậy thấp hơn 52px.
-- Panel là dialog không modal: không khóa focus toàn trang; Escape/X/chạm ngoài đóng. Hành động gọi nguyên `simulate`/`reset` của bảng ngoài và tự đóng.
-- Không thêm dependency, kéo-thả hoặc logic gửi mới; không sửa bảng ngoài, `receive()`, dữ liệu mẫu, regex hay flow màn hình.
-- Mobile là mô phỏng viewport/touch trong Edge, chưa kiểm tra Safari iOS hoặc rung trên phần cứng. Chưa xác nhận deployment Vercel.
-- Preview local cổng 4183 (PID 17544) đã dừng sau kiểm thử. Không tác động branch `fix/pr3-followup-ui-polish`.
+Đã xem ảnh mobile banner và tóm tắt: banner nằm trên thống kê; dòng khẩn có điểm nhấn; tóm tắt hiển thị đủ các mục mock và nút mở gốc.
+
+## Giới hạn và bàn giao
+
+- Chưa gọi model thật hoặc deploy Render: cần người dùng cung cấp endpoint/key qua môi trường và triển khai theo `server/README.md`. AI SDK 6 được giữ để đáp ứng yêu cầu `generateObject`; provider là `@ai-sdk/openai-compatible`, không dùng SDK riêng của nhà cung cấp.
+- Rate limit trong bộ nhớ theo IP socket; sau reverse proxy có thể dùng chung quota. Cần kho đếm chung/proxy tin cậy khi tăng quy mô.
+- Dữ liệu v1 không migrate. Fixture hạn mơ hồ giữ thời gian trống để người dùng bổ sung như demo cũ; lịch gửi tới backend chỉ gồm mốc ISO hợp lệ.
+- Chưa kiểm tra Safari iOS, rung phần cứng hoặc push khi đóng trang. Không có tích hợp tài khoản nguồn thật.
+- Không sửa CI/CD, database hay infrastructure; không tạo issue, không merge.
+- Đề xuất quy tắc sau lỗi selector: khi đổi tên trường dữ liệu, giữ nguyên chuỗi selector CSS và rà soát diff riêng cho các chuỗi đó.
 - Chờ test local; KHÔNG merge.

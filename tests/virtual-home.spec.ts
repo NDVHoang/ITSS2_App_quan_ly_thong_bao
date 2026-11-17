@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Store } from '../src/model';
 
-const key = 'nhip-hoc-mvp-v1';
+const key = 'nhip-hoc-mvp-v2';
 test('Nút ảo trên S01/S02/S03, đóng panel, gửi thường/khẩn/bài tập và reset', async ({ page }, testInfo) => {
   await page.clock.install();
   await page.goto('/');
@@ -24,7 +24,7 @@ test('Nút ảo trên S01/S02/S03, đóng panel, gửi thường/khẩn/bài t�
   await trigger.click();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Demo — ngoài app')).toBeVisible();
-  await expect(dialog.getByRole('button')).toHaveCount(5);
+  await expect(dialog.getByRole('button')).toHaveCount(6);
   await page.screenshot({path: `artifacts/screenshots/${testInfo.project.name}-virtual-home-panel.png`});
   await dialog.getByRole('button', {name: 'Đóng bảng mô phỏng'}).click();
   await trigger.click();
@@ -35,22 +35,22 @@ test('Nút ảo trên S01/S02/S03, đóng panel, gửi thường/khẩn/bài t�
   await expect(dialog).toHaveCount(0);
   const regular = await page.evaluate(k => (JSON.parse(localStorage.getItem(k)!) as Store).notices.find(n => n.id.startsWith('simulation-'))!, key);
   await expect(page.locator('.phone-banner')).toBeVisible();
-  await page.clock.fastForward(2800);
+  await page.clock.fastForward(5000);
   await page.getByRole('button', {name: 'Tin thường', exact: true}).click();
-  await expect(page.locator('.notification-item').filter({hasText: regular.title})).toHaveCount(1);
+  await expect(page.locator('.notification-item').filter({hasText: regular.tieu_de})).toHaveCount(1);
   await trigger.click();
   await dialog.getByRole('button', {name: 'Gửi thông báo khẩn cấp', exact: true}).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.banner-urgent')).toBeVisible();
   const bannerBox = (await page.locator('.banner-urgent').boundingBox())!;
   expect((await trigger.boundingBox())!.y).toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height);
-  await page.clock.fastForward(2800);
+  await page.clock.fastForward(5000);
   await trigger.click();
   await dialog.getByRole('button', {name: 'Gửi thông báo bài tập', exact: true}).click();
-  await page.clock.fastForward(2800);
+  await page.clock.fastForward(5000);
   const suggestion = await page.evaluate(k => (JSON.parse(localStorage.getItem(k)!) as Store).suggestions.at(-1)!, key);
   await page.locator('.suggestions-disclosure').evaluate((el: HTMLDetailsElement) => {el.open = true;});
-  await page.locator('.suggestion-card').filter({hasText: suggestion.title}).last().click();
+  await page.locator('.suggestion-card').filter({hasText: suggestion.tieu_de}).last().click();
   await expect(page).toHaveURL(/#\/s03\/new\//);
   await expect(trigger).toBeVisible();
   await trigger.click();

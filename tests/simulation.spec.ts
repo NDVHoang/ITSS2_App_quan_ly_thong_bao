@@ -1,7 +1,8 @@
+import { inputDate } from '../src/model';
 import { test, expect } from '@playwright/test';
 import type { Store } from '../src/model';
 
-const key = 'nhip-hoc-mvp-v1';
+const key = 'nhip-hoc-mvp-v2';
 const state = (page: import('@playwright/test').Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, key);
 
 test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài tập và reset', async ({ page }) => {
@@ -18,9 +19,9 @@ test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài t�
   expect(regular).toHaveLength(2);
   expect(new Set(regular.map(n => n.id)).size).toBe(2);
   await page.getByRole('button', { name: 'Tin thường', exact: true }).click();
-  await page.clock.fastForward(5600);
-  await expect(page.locator('.notification-item').filter({ hasText: regular[0].title })).toHaveCount(1);
-  expect(regular[0].title).not.toBe(regular[1].title);
+  await page.clock.fastForward(10000);
+  await expect(page.locator('.notification-item').filter({ hasText: regular[0].tieu_de })).toHaveCount(1);
+  expect(regular[0].tieu_de).not.toBe(regular[1].tieu_de);
 
   for (const action of ['Lưu nhiệm vụ', 'Bỏ đề xuất']) {
     const before = (await state(page)).suggestions.length;
@@ -28,17 +29,17 @@ test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài t�
     const data = await state(page);
     expect(data.suggestions).toHaveLength(before + 1);
     const suggestion = data.suggestions.at(-1)!;
-    expect(suggestion.deadline).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-    await page.clock.fastForward(2800);
+    expect(Number.isFinite(Date.parse(suggestion.thoi_gian))).toBe(true);
+    await page.clock.fastForward(5000);
     await page.locator('.suggestions-disclosure').evaluate((el:HTMLDetailsElement)=>{el.open=true;});
-    await page.locator('.suggestion-card').filter({ hasText: suggestion.title }).last().click();
-    await expect(page.getByLabel('Hạn nộp')).toHaveValue(suggestion.deadline);
+    await page.locator('.suggestion-card').filter({ hasText: suggestion.tieu_de }).last().click();
+    await expect(page.getByLabel('Hạn nộp')).toHaveValue(inputDate(Date.parse(suggestion.thoi_gian)));
     await page.getByRole('button', { name: action, exact: true }).click();
     await page.reload();
     const processed = await state(page);
-    expect(processed.consumed).toContain(suggestion.noticeId);
-    expect(processed.suggestions.some(s => s.noticeId === suggestion.noticeId)).toBe(false);
-    expect(processed.tasks.filter(t => t.noticeId === suggestion.noticeId)).toHaveLength(action === 'Lưu nhiệm vụ' ? 1 : 0);
+    expect(processed.consumed).toContain(suggestion.thong_bao_goc_id);
+    expect(processed.suggestions.some(s => s.thong_bao_goc_id === suggestion.thong_bao_goc_id)).toBe(false);
+    expect(processed.tasks.filter(t => t.thong_bao_goc_id === suggestion.thong_bao_goc_id)).toHaveLength(action === 'Lưu nhiệm vụ' ? 1 : 0);
   }
   await page.evaluate(() => localStorage.setItem('unrelated-demo', 'keep'));
   await panel.getByRole('button', { name: 'Đặt lại demo', exact: true }).click();
@@ -64,19 +65,19 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
   // Let the existing automatic urgent notification arrive first.
   await page.clock.fastForward(15000);
   await expect(page.locator('.banner-urgent')).toBeVisible();
-  await page.clock.fastForward(2800);
+  await page.clock.fastForward(5000);
   await expect(page.locator('.urgent-notification')).toHaveCount(1);
   await page.evaluate(() => { (window as unknown as { vibrations: unknown[] }).vibrations.length = 0; });
   const send = page.getByRole('button', { name: 'Gửi thông báo khẩn cấp', exact: true });
   await send.click();
   await expect(page.locator('.banner-urgent')).toBeVisible();
-  await page.clock.fastForward(2800);
+  await page.clock.fastForward(5000);
   await expect(page.locator('.urgent-notification')).toHaveCount(2);
   await expect(page.locator('.urgent-notification')).toHaveCount(2);
   expect(await page.evaluate(() => (window as unknown as { vibrations: unknown[] }).vibrations)).toEqual([[200, 100, 200]]);
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }));
   await send.click();
-  await page.clock.fastForward(2800);
+  await page.clock.fastForward(5000);
   await expect(page.locator('.urgent-notification')).toHaveCount(3);
   expect(await page.evaluate(() => (window as unknown as { vibrations: unknown[] }).vibrations)).toHaveLength(1);
   await page.evaluate(() => {
@@ -87,7 +88,7 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
   page.on('pageerror', error => errors.push(error.message));
   await send.click();
   await expect(page.locator('.banner-urgent')).toBeVisible();
-  await page.clock.fastForward(2800);
+  await page.clock.fastForward(5000);
   await expect(page.locator('.urgent-notification')).toHaveCount(4);
   expect(errors).toEqual([]);
 });
