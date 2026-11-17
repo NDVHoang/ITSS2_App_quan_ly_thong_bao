@@ -325,7 +325,6 @@ footer span { font-size: 8px; }
 .notifications .notice-status { margin-top: 5px; }
 
 .app-scroll { scroll-padding-bottom: 64px; }
-.app-scroll main { padding-bottom: 60px; }
 .notification-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 10px 0 6px; }
 .notification-controls label { display: grid; gap: 4px; min-width: 0; color: #45594a; font-size: 11px; }
 .notification-controls select { width: 100%; min-width: 0; min-height: 36px; padding: 6px 8px; border: 1px solid #bccdbf; border-radius: 6px; background: #fff; color: #253c35; font: inherit; }

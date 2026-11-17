@@ -1,6 +1,6 @@
 # Kiểm thử AI backend và trang Thông báo
 
-Ngày cập nhật: 17/11/2026. Nhánh `feat/ai-backend-and-demo-controls`, base `origin/main` tại `9a43fe3`. PR #6 giữ Draft; Chờ test local; KHÔNG merge.
+Ngày cập nhật: 17/11/2026. Nhánh `feat/ai-backend-and-demo-controls`, base `origin/main` tại `9a43fe3`. PR #6 được chuyển Ready for review theo yêu cầu; chưa merge.
 
 ## Thay đổi mới
 
@@ -50,3 +50,11 @@ Theo quy ước `artifacts/screenshots/`, các ảnh cũ được cập nhật. 
 - Phân trang/lọc chạy trên dữ liệu localStorage; backend không lưu thông báo. V1 không migrate; fixture hạn mơ hồ vẫn để người dùng bổ sung.
 - Rate limit là bộ nhớ một tiến trình theo socket IP; sau proxy có thể chung quota.
 - Chưa kiểm tra Safari iOS/rung phần cứng/push khi đóng trang. Không sửa CI/CD, database hoặc infra, không tạo issue và không merge.
+
+## Cập nhật thu gọn footer
+
+- Bỏ dòng thương hiệu cuối nội dung và padding-bottom 60px dư; giữ thanh điều hướng và nút mô phỏng absolute.
+- `npm run build`: pass.
+- `npx playwright test tests/notifications.spec.ts tests/virtual-home.spec.ts --workers=2`: **8/8 passed (18.9 giây)**, desktop/mobile.
+- Đã cập nhật ảnh trang chủ, trang Thông báo, phân trang và nút/bảng mô phỏng cho cả hai viewport.
+- Không chạy lại toàn bộ suite hoặc backend cho sửa đổi 2 dòng UI này; kết quả full 54/54 và server 13/13 ở mục trước là lần kiểm tra trước sửa footer.

@@ -143,7 +143,6 @@ function App() {
       <div className="app-scroll" ref={scrollRef}><main tabIndex={-1} ref={mainRef}>
         {storageError && <p className="inline-error" role="alert">Trình duyệt không cho lưu dữ liệu. Dữ liệu hiện tại chỉ giữ đến khi tải lại trang.</p>}{content}
         {interview && <section className="interview-panel" aria-label="Chế độ phỏng vấn"><div><strong>Chế độ phỏng vấn</strong><small>Đồng hồ mô phỏng: {formatDate(Date.now()+data.clockOffset)}</small></div><button className="button secondary" onClick={warp}><FastForward size={16}/>Tua đến giờ nhắc</button><button className="button secondary" onClick={reset}><RotateCcw size={16}/>Đặt lại demo</button></section>}
-        <footer>nhịp học. <span>Việc học trong tầm tay</span></footer>
       </main></div>
       <SimulationControl sourcesEnabled={data.enabled.length > 0} onboarded={data.onboarded} teamsEnabled={data.enabled.includes('Teams')} onSimulate={simulate} onReset={reset} onCustom={() => setCustomOpen(true)}/>
       {customOpen && <CustomNotice enabled={data.enabled} onSend={sendCustom} onClose={() => setCustomOpen(false)}/>}
