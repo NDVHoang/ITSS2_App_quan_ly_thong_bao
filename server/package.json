@@ -1,0 +1,24 @@
+{
+  "name": "nhip-hoc-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^2.0.93",
+    "@hono/node-server": "^2.1.9",
+    "ai": "^6.0.332",
+    "hono": "^4.10.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.7.2",
+    "vitest": "^5.1.0"
+  }
+}

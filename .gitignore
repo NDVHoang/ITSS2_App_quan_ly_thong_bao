@@ -8,3 +8,7 @@ tmp/
 .sites-local/
 *.tsbuildinfo
 artifacts/hosted-check/
+
+.env
+.env.*
+!.env.example
