@@ -56,14 +56,14 @@ test('Banner hiện trước timeline, xếp hàng các lần gửi và không c
   await panel.getByRole('button',{name:'Gửi thông báo',exact:true}).click();
   await expect(page.locator('.phone-banner')).toContainText('Teams');
   await expect(page.locator('.phone-banner')).toContainText('Giảng viên');
-  await expect(page.locator('.notification-item')).toHaveCount(4);
+  await expect(page.locator('.notification-item')).toHaveCount(3);
   await expect(page.locator('.toast')).toHaveCount(0);
   await panel.getByRole('button',{name:'Gửi thông báo bài tập',exact:true}).click();
   await page.clock.fastForward(5000);
-  await expect(page.locator('.notification-item')).toHaveCount(5);
+  await expect(page.locator('.notification-item')).toHaveCount(3);
   await expect(page.locator('.phone-banner')).toContainText('Bài thực hành');
   await page.clock.fastForward(5000);
-  await expect(page.locator('.notification-item')).toHaveCount(6);
+  await expect(page.locator('.notification-item')).toHaveCount(3);
   await expect(page.locator('.suggestion-card')).toHaveCount(3);
   await expect(page.locator('.phone-banner')).toHaveCount(0);
 });
@@ -89,8 +89,8 @@ test('T1: tự nhận tin khẩn, xem phòng mới và đánh dấu đọc tại
   await expect(page.locator('.urgent-notification')).toBeVisible({timeout:22000});
   await page.locator('.urgent-notification').click();
   const content=page.getByRole('region',{name:'Nội dung thông báo'});await expect(content.getByText('D5-402',{exact:true})).toBeVisible();await expect(content.getByText('D3-301',{exact:true})).toBeVisible();await expect(content.locator('.source-badge')).toContainText('Teams');
-  await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page).toHaveURL(/#\/s02$/);await expect(page.getByRole('button',{name:'Đã đọc thông báo'})).toBeDisabled();
-  await noOverflow(page);await shot(page,'s02-alert-open');await page.reload();await page.locator('.urgent-notification').click();await expect(page.getByRole('button',{name:'Đã đọc thông báo'})).toBeDisabled();await page.getByRole('button',{name:'Tin thường',exact:true}).click();await expect(page.locator('.notification-item')).toHaveCount(4);
+  await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page).toHaveURL(/#\/notifications\//);await expect(page.getByRole('button',{name:'Đã đọc thông báo'})).toBeDisabled();
+  await noOverflow(page);await shot(page,'s02-alert-open');await page.reload();await expect(page.getByRole('button',{name:'Đã đọc thông báo'})).toBeDisabled();await page.getByRole('button',{name:'Tin thường',exact:true}).click();await expect(page.locator('.notification-item')).toHaveCount(4);
   await page.getByRole('button',{name:'Tin khẩn',exact:true}).click();await expect(page.locator('.notification-item')).toHaveCount(1);expect(errors).toEqual([]);
 });
 

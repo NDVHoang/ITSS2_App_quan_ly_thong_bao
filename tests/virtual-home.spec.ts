@@ -19,7 +19,9 @@ test('Nút ảo trên S01/S02/S03, đóng panel, gửi thường/khẩn/bài t�
   const navBox = (await page.locator('.bottom-nav').boundingBox())!;
   expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(navBox.y);
   const scrollBox = (await page.locator('.app-scroll').boundingBox())!;
-  expect(buttonBox.y).toBeGreaterThanOrEqual(scrollBox.y + scrollBox.height);
+  expect(buttonBox.y).toBeGreaterThanOrEqual(scrollBox.y);
+  expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height);
+  await expect(page.locator('.simulation-dock')).toHaveCSS('position','absolute');
   await page.screenshot({path: `artifacts/screenshots/${testInfo.project.name}-virtual-home.png`});
   await trigger.click();
   await expect(dialog).toBeVisible();
@@ -36,6 +38,7 @@ test('Nút ảo trên S01/S02/S03, đóng panel, gửi thường/khẩn/bài t�
   const regular = await page.evaluate(k => (JSON.parse(localStorage.getItem(k)!) as Store).notices.find(n => n.id.startsWith('simulation-'))!, key);
   await expect(page.locator('.phone-banner')).toBeVisible();
   await page.clock.fastForward(5000);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await page.getByRole('button', {name: 'Tin thường', exact: true}).click();
   await expect(page.locator('.notification-item').filter({hasText: regular.tieu_de})).toHaveCount(1);
   await trigger.click();

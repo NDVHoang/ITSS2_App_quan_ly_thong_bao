@@ -62,6 +62,7 @@ test('AI lịch mới chỉ chờ xác nhận; khẩn theo AI, banner tối 5 gi
   await expect(page.locator('.phone-banner')).toHaveCount(1);
   await page.clock.fastForward(1);
   await expect(page.locator('.phone-banner')).toHaveCount(0);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await page.getByRole('button', {name: 'Tin khẩn', exact: true}).click();
   await expect(page.locator('.notification-item')).toContainText('Tin lịch AI');
   await expect(page.locator('.notification-item')).toContainText('Lịch');
@@ -100,6 +101,12 @@ for (const mode of ['error', 'low-confidence', 'invalid'] as const) {
     expect(data.notices[0]).toMatchObject({loai: 'thong_bao_chung', khan: false});
     expect(new Set(data.notices.map(n => n.id)).size).toBe(data.notices.length);
     expect(data.suggestions).toHaveLength(2);
+    await page.clock.fastForward(5000);
+    await expect(page.locator('.phone-banner')).toContainText('Tin thường dự phòng');
+    await page.clock.fastForward(5000);
+    const warning = mode === 'low-confidence' ? 'AI chưa đủ chắc chắn.' : 'Không thể phân loại bằng AI.';
+    await expect(page.locator('.notification-item').filter({hasText:'Tin thường dự phòng'}).locator('.ai-warning')).toContainText(warning);
+    expect(data.notices[0].canh_bao_ai).toContain(warning);
   });
 }
 
@@ -113,6 +120,7 @@ test('Tóm tắt AI: gửi đúng mốc và id, trạng thái tải, mở thông
     await route.fulfill({json: {tong_quan: '4 thông báo cần đọc', so_thong_bao: 4, muc: [{thong_bao_ids: ['web-assignment'], noi_dung: 'Xem bài tập gốc', khan: true, thoi_gian: '2030-01-20T09:00:00+07:00'}, {thong_bao_ids: ['unclear-assignment','zalo-regular','ehust-regular'], noi_dung: 'Các thông báo còn lại', khan: false}]}});
   });
   await start(page);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await page.getByRole('button', {name: 'Tóm tắt', exact: true}).click();
   await page.getByRole('button', {name: 'Hôm nay', exact: true}).click();
   await expect(page.getByText(/Đang tóm tắt/)).toBeVisible();
@@ -130,6 +138,7 @@ test('Tóm tắt backend lỗi giữ mọi tiêu đề; cả ba mốc; mốc tr�
   await page.route('**/summarize', route => {periods.push(route.request().postDataJSON().moc); return route.fulfill({status: 502, json: {error: 'Unavailable'}});});
   await page.addInitScript(() => {if (!localStorage.getItem('nhip-hoc-last-open-v2')) localStorage.setItem('nhip-hoc-last-open-v2', new Date(Date.now()-86400000).toISOString());});
   await start(page);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await page.getByRole('button', {name: 'Tóm tắt', exact: true}).click();
   for (const name of ['Hôm nay', '7 ngày qua', 'Từ lần mở trước']) {
     await page.getByRole('button', {name, exact: true}).click();
@@ -139,6 +148,7 @@ test('Tóm tắt backend lỗi giữ mọi tiêu đề; cả ba mốc; mốc tr�
   expect(periods).toEqual(['hom_nay', '7_ngay', 'tu_lan_mo_truoc']);
   await page.evaluate(k => {const data = JSON.parse(localStorage.getItem(k)!); data.notices = []; localStorage.setItem(k, JSON.stringify(data));}, key);
   await page.reload();
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await page.getByRole('button', {name: 'Tóm tắt', exact: true}).click();
   await page.getByRole('button', {name: 'Hôm nay', exact: true}).click();
   await expect(page.getByText(/Không có thông báo/).last()).toBeVisible();

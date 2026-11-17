@@ -11,8 +11,10 @@ function record(value: unknown): value is Record<string, unknown> { return typeo
 function iso(value: unknown): value is string { return typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value)); }
 export async function classify(notice: Notice, state: Store): Promise<{notice: Notice; update?: {id: string; field: 'dia_diem' | 'thoi_gian' | 'trang_thai'; value: string}}> {
   const fallback = {...notice, loai: isUrgent(notice.noi_dung) ? 'thay_doi_lich' as const : 'thong_bao_chung' as const, khan:isUrgent(notice.noi_dung)};
+  let warning = 'Không thể phân loại bằng AI. Đang dùng phân loại dự phòng; lịch chưa được tạo hoặc cập nhật.';
   try {
     const result = await post('classify', {...notice, thoi_gian_hien_tai:new Date(Date.now()+state.clockOffset).toISOString(), lich_hien_co:[...state.suggestions,...state.tasks].filter(t=>t.trang_thai!=='da_huy' && Number.isFinite(Date.parse(t.thoi_gian))).map(({id,tieu_de,mon_hoc,thoi_gian,dia_diem})=>({id,tieu_de,mon_hoc,thoi_gian,dia_diem}))});
+    if (record(result) && typeof result.do_tin_cay === 'number' && result.do_tin_cay >= 0 && result.do_tin_cay < .7) warning = 'AI chưa đủ chắc chắn. Đang dùng phân loại dự phòng; bạn cần kiểm tra ngày giờ trong tin gốc.';
     if (!record(result) || typeof result.khan !== 'boolean' || typeof result.do_tin_cay !== 'number' || result.do_tin_cay < .7 || result.do_tin_cay > 1 || typeof result.ly_do !== 'string') throw new Error('Phân loại không hợp lệ');
     const next = {...notice, khan:result.khan};
     if (result.loai === 'lich') {
@@ -30,7 +32,7 @@ export async function classify(notice: Notice, state: Store): Promise<{notice: N
     }
     if (result.loai !== 'thong_bao_chung') throw new Error('Loại không hợp lệ');
     return {notice:{...next,loai:'thong_bao_chung'}};
-  } catch { return {notice:fallback}; }
+  } catch { return {notice:{...fallback,canh_bao_ai:warning}}; }
 }
 export type Summary = {tong_quan:string; muc:{thong_bao_ids:string[];noi_dung:string;thoi_gian?:string;khan:boolean}[];so_thong_bao:number};
 export function validSummary(value: unknown, notices: Notice[]): value is Summary {

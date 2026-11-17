@@ -18,6 +18,7 @@ test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài t�
   const regular = (await state(page)).notices.filter(n => n.id.startsWith('simulation-'));
   expect(regular).toHaveLength(2);
   expect(new Set(regular.map(n => n.id)).size).toBe(2);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await page.getByRole('button', { name: 'Tin thường', exact: true }).click();
   await page.clock.fastForward(10000);
   await expect(page.locator('.notification-item').filter({ hasText: regular[0].tieu_de })).toHaveCount(1);
@@ -66,18 +67,22 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
   await page.clock.fastForward(15000);
   await expect(page.locator('.banner-urgent')).toBeVisible();
   await page.clock.fastForward(5000);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(1);
   await page.evaluate(() => { (window as unknown as { vibrations: unknown[] }).vibrations.length = 0; });
   const send = page.getByRole('button', { name: 'Gửi thông báo khẩn cấp', exact: true });
   await send.click();
   await expect(page.locator('.banner-urgent')).toBeVisible();
   await page.clock.fastForward(5000);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(2);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(2);
   expect(await page.evaluate(() => (window as unknown as { vibrations: unknown[] }).vibrations)).toEqual([[200, 100, 200]]);
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }));
   await send.click();
   await page.clock.fastForward(5000);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(3);
   expect(await page.evaluate(() => (window as unknown as { vibrations: unknown[] }).vibrations)).toHaveLength(1);
   await page.evaluate(() => {
@@ -89,6 +94,7 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
   await send.click();
   await expect(page.locator('.banner-urgent')).toBeVisible();
   await page.clock.fastForward(5000);
+  await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(4);
   expect(errors).toEqual([]);
 });

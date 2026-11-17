@@ -2,7 +2,7 @@ export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust'] as const;
 export type Source = typeof SOURCES[number];
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
-export type Notice = ThongBao & { oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan'] } };
+export type Notice = ThongBao & { canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan'] } };
 export type Suggestion = LichHen & { mon_hoc: string; requirements: string };
 export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string };
 export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };

@@ -1,45 +1,52 @@
-# Kiểm thử AI backend và điều khiển demo
+# Kiểm thử AI backend và trang Thông báo
 
-Ngày: 17/11/2026. Nhánh `feat/ai-backend-and-demo-controls`, tạo từ `origin/main` tại `9a43fe3`.
+Ngày cập nhật: 17/11/2026. Nhánh `feat/ai-backend-and-demo-controls`, base `origin/main` tại `9a43fe3`. PR #6 giữ Draft; Chờ test local; KHÔNG merge.
 
-## Lệnh đã chạy
+## Thay đổi mới
 
-- Root `npm ci`: thành công, 77 packages, audit 0 vulnerabilities. Lần đầu bị Windows khóa binary Rollup do Vite đang chạy; đã dừng Vite của phiên và chạy lại thành công.
-- Root `npm run build`: thành công, TypeScript strict + Vite 6.4.6, 1587 modules.
-- `cd server; npm ci`: thành công, 55 packages, audit 0 vulnerabilities.
-- Server `npm run build`: thành công.
-- Server `npm test`: Vitest 5.1.0, **13/13 passed**, 3 files; không gọi AI thật.
-- `npx playwright test tests/ai-controls.spec.ts`: **16/16 passed** desktop/mobile.
-- Root `npm test`: **50/50 passed (3.9 phút)** ở lượt full cuối, không failed/skipped.
+- Trang chủ hiện 3 thông báo mới nhất, bấm tin mở trang Thông báo; footer có 3 tab.
+- Trang Thông báo phân trang 10 tin sau khi lọc nguồn/loại/mức khẩn và sắp xếp mới/cũ; đổi bộ lọc về trang 1, có trạng thái rỗng.
+- Tóm tắt vẫn xét toàn bộ thông báo trong mốc đã chọn; mở được tin gốc.
+- Cảnh báo AI lỗi hoặc chưa đủ chắc chắn được lưu trên thẻ và nội dung tin; không còn fallback âm thầm.
+- Tăng tương phản, giảm khoảng cách dòng/header; nút mô phỏng absolute, không dành riêng một hàng phía trên footer.
+
+## Kết quả thực tế
+
+- `npm run build`: thành công, TypeScript strict + Vite 6.4.6, 1587 modules.
+- `cd server; npm run build`: thành công.
+- `cd server; npm test`: **13/13 passed**, 3 files, Vitest 5.1.0 (2.33 giây).
+- `npm test -- --workers=2`: **54/54 passed (2.4 phút)**, không failed/skipped.
+- Sau chỉnh CSS tránh nút nổi đè nút phân trang: build lại thành công; `npx playwright test tests/notifications.spec.ts --workers=2`: **4/4 passed (12.5 giây)**.
 - `git diff --check`: không có lỗi whitespace.
+- Detector Impeccable: 4 cảnh báo thẩm mỹ về viền nhấn màu; giữ lại để thể hiện tin khẩn và cảnh báo AI theo yêu cầu, không phải lỗi chức năng.
+- Không đổi dependency; npm ci root/server đã pass ở lần bàn giao trước trên cùng lockfile (audit 0 vulnerabilities).
 
-Lượt full đầu: 45 passed, 5 failed. Nguyên nhân là hai selector test đổi nhầm khi đổi tên trường dữ liệu và bốn lựa chọn nhắc giờ làm tràn form S03. Đã sửa selector và cho lựa chọn nhắc giờ xuống dòng; không bỏ assertion kiểm tra tràn ngang.
+Lượt full đầu của lần cập nhật này: 48 passed, 6 failed. Đã sửa test thời gian chờ hai banner (chờ từng banner render rồi tiến 5 giây), và bổ sung tên truy cập cho ô chọn bộ lọc. Không bỏ test hay assertion.
 
 ## Phạm vi
 
-25 test case × desktop 1440×1000 và mobile 390×844, Microsoft Edge headless. Vite local cổng 4173 chạy với `VITE_API_BASE_URL=http://127.0.0.1:9999` để Playwright chặn/mock API; không có AI thật.
+27 test case × desktop 1440×1000 và mobile 390×844, Microsoft Edge headless, mỗi test có context/localStorage riêng. Chạy trên Vite cổng 4173; các ca AI dùng Playwright route mock, không dùng thông báo thật hay gọi model thật trong suite.
 
-- 17 case cũ: demo, mô phỏng ngoài/trong điện thoại, lưu/sửa/bỏ nhiệm vụ, lời nhắc, nguồn, reset, keyboard/focus và bố cục.
-- 8 case mới: model v2, không migrate v1, chờ xác nhận đóng; nguồn tự nhập và nội dung bắt buộc; AI tạo lịch chờ xác nhận; khẩn theo AI và banner 5 giây; đổi phòng/giờ/hủy và lịch sử; không khớp không tạo lịch; lỗi/độ tin cậy thấp/sai schema fallback regex; tóm tắt/loading/mở gốc/ba mốc/đủ tiêu đề khi lỗi/mốc trống không gọi API.
-- 13 server tests: config bắt buộc, health/CORS, body/input/rate limit, validated classification, model sai schema, lỗi AI, summary thiếu ID, giới hạn 50, JSON fallback retry. Transport mock xác nhận request thực dùng `json_schema` rồi `json_object`.
+- 17 case demo/mô phỏng trước đó: nguồn, lưu/sửa/bỏ nhiệm vụ, nhắc hạn, rung giả lập, reset, banner, keyboard/focus và bố cục.
+- 8 case AI: model v2, phân loại/chờ xác nhận, thay đổi/hủy lịch/lịch sử, fallback và cảnh báo, tóm tắt/loading/mở gốc/ba mốc/mốc trống/đủ tiêu đề khi API lỗi.
+- 2 case trang Thông báo: preview 3 tin, điều hướng/đánh dấu đọc/tải lại, 24 tin chia 3 trang, thứ tự mới/cũ, lọc kết hợp, trạng thái rỗng và phục hồi.
+- 13 server tests mock SDK/HTTP: config, health/CORS, input/body/rate limit, schema sai, lỗi AI, summary thiếu ID, giới hạn 50, json_schema → json_object và retry.
 
 ## Ảnh
 
-Ảnh cũ được cập nhật theo quy ước `artifacts/screenshots/`. Ảnh mới:
+Theo quy ước `artifacts/screenshots/`, các ảnh cũ được cập nhật. Ảnh mới:
 
-- [Desktop banner tối](screenshots/desktop-ai-dark-banner.png)
-- [Mobile banner tối](screenshots/mobile-ai-dark-banner.png)
-- [Desktop tóm tắt](screenshots/desktop-ai-summary.png)
-- [Mobile tóm tắt](screenshots/mobile-ai-summary.png)
+- [Desktop trang chủ](screenshots/desktop-home-preview.png), [mobile trang chủ](screenshots/mobile-home-preview.png).
+- [Desktop Thông báo](screenshots/desktop-notifications-page.png), [mobile Thông báo](screenshots/mobile-notifications-page.png).
+- [Desktop phân trang](screenshots/desktop-notifications-pagination.png), [mobile phân trang](screenshots/mobile-notifications-pagination.png).
+- Ảnh AI banner và tóm tắt desktop/mobile tiếp tục được cập nhật bởi suite.
 
-Đã xem ảnh mobile banner và tóm tắt: banner nằm trên thống kê; dòng khẩn có điểm nhấn; tóm tắt hiển thị đủ các mục mock và nút mở gốc.
+Đã xem ảnh desktop trang Thông báo và mobile phân trang. Phát hiện nút nổi chạm nút Sau; đã chừa 52px bên phải hàng phân trang và thêm assertion hai nút không đè nhau. Ảnh xác nhận sau sửa đã được xem.
 
-## Giới hạn và bàn giao
+## Giới hạn
 
-- Chưa gọi model thật hoặc deploy Render: cần người dùng cung cấp endpoint/key qua môi trường và triển khai theo `server/README.md`. AI SDK 6 được giữ để đáp ứng yêu cầu `generateObject`; provider là `@ai-sdk/openai-compatible`, không dùng SDK riêng của nhà cung cấp.
-- Rate limit trong bộ nhớ theo IP socket; sau reverse proxy có thể dùng chung quota. Cần kho đếm chung/proxy tin cậy khi tăng quy mô.
-- Dữ liệu v1 không migrate. Fixture hạn mơ hồ giữ thời gian trống để người dùng bổ sung như demo cũ; lịch gửi tới backend chỉ gồm mốc ISO hợp lệ.
-- Chưa kiểm tra Safari iOS, rung phần cứng hoặc push khi đóng trang. Không có tích hợp tài khoản nguồn thật.
-- Không sửa CI/CD, database hay infrastructure; không tạo issue, không merge.
-- Đề xuất quy tắc sau lỗi selector: khi đổi tên trường dữ liệu, giữ nguyên chuỗi selector CSS và rà soát diff riêng cho các chuỗi đó.
-- Chờ test local; KHÔNG merge.
+- Chưa deploy Render; cấu hình theo `server/README.md`. Frontend cần VITE_API_BASE_URL, backend cần MODEL/LLM_API_KEY/LLM_BASE_URL/ALLOWED_ORIGINS.
+- Đã smoke thử `/summarize` riêng với 2 thông báo giả: API trả thành công, AI gộp thành một dòng. Chưa xác nhận mọi trường hợp với provider thật; suite vẫn dùng mock.
+- Phân trang/lọc chạy trên dữ liệu localStorage; backend không lưu thông báo. V1 không migrate; fixture hạn mơ hồ vẫn để người dùng bổ sung.
+- Rate limit là bộ nhớ một tiến trình theo socket IP; sau proxy có thể chung quota.
+- Chưa kiểm tra Safari iOS/rung phần cứng/push khi đóng trang. Không sửa CI/CD, database hoặc infra, không tạo issue và không merge.
