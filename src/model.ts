@@ -2,20 +2,36 @@ export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust'] as const;
 export type Source = typeof SOURCES[number];
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
-export type Notice = ThongBao & { canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan'] } };
-export type Suggestion = LichHen & { mon_hoc: string; requirements: string };
-export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string };
-export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
+import { epoch, inputDate, formatDate, timeOnly } from './dates';
+import { assignmentCode, deadlineIn, normalize } from './extraction';
+import type { Assignment } from './extraction';
+export { epoch, inputDate, formatDate, timeOnly, sourceTime } from './dates';
+export type Notice = ThongBao & { canh_bao_ai?: string; oldInfo?: string; newInfo?: string; changeField?: 'dia_diem' | 'thoi_gian' | 'trang_thai'; assignment?: Omit<Assignment, 'deadlineExcerpt'> & {deadlineExcerpt?: string} };
+export type Suggestion = LichHen & { mon_hoc: string; requirements: string; deadlineExcerpt?: string; assignmentCode?: string; repeatReminder?: boolean; deadlineNoticeId?: string };
+export type Delivery = {key: string; round: number; scheduledAt: string; firedAt: string};
+export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string; deadlineVersion?: number; reminderDeliveries?: Delivery[]; reminderStoppedFor?: string };
+export type Conflict = {id: string; taskId: string; noticeId: string; oldDeadlineNoticeId?: string; oldDeadline: string; newDeadline: string; excerpt: string; status: 'pending' | 'kept' | 'accepted'};
+export type Update = {id: string; field: 'dia_diem' | 'thoi_gian' | 'trang_thai'; value: string};
+export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; permissions: Source[]; soundEnabled: boolean; alertedIds: string[]; conflicts: Conflict[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
-export const epoch = (value: string) => Date.parse(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + ':00+07:00');
-export function inputDate(ms: number) { return new Date(ms + 7 * 3600000).toISOString().slice(0, 16); }
-export function formatDate(value: string | number) { const ms = typeof value === 'number' ? value : epoch(value); return Number.isFinite(ms) ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms) : 'Chưa xác định'; }
-export function timeOnly(value: string) { return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
 export const reminderTime = (task: Suggestion) => epoch(task.thoi_gian) - task.nhac_truoc_gio * 3600000;
-export const reminderKey = (task: Suggestion) => `${task.thoi_gian}/${task.nhac_truoc_gio}`;
-export function isUrgent(noi_dung: string) { return /đổi phòng|đổi giờ|hủy buổi học/i.test(noi_dung); }
-export function createStore(): Store { return {version: 2, onboarded: false, mode: 'demo', enabled: [...SOURCES], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now()}; }
-export function loadStore(): Store { try { const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (data?.version === 2 && Array.isArray(data.tasks) && Array.isArray(data.notices) && Array.isArray(data.suggestions) && Array.isArray(data.enabled) && Array.isArray(data.consumed)) return data; } catch { /* A fresh demo also works when storage is unavailable. */ } return createStore(); }
+export const reminderKey = (task: Suggestion & {deadlineVersion?: number}) => `${epoch(task.thoi_gian)}/${task.deadlineVersion || 0}`;
+export function isUrgent(text: string) { return /đổi phòng|đổi giờ|hủy (?:buổi )?học|nghỉ học/i.test(text); }
+export function createStore(): Store { return {version: 2, onboarded: false, mode: 'demo', enabled: [...SOURCES], permissions: [], soundEnabled: false, alertedIds: [], conflicts: [], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now()}; }
+export function loadStore(): Store {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (data?.version === 2 && ['tasks','notices','suggestions','enabled','consumed'].every(k => Array.isArray(data[k]))) {
+      const state: Store = {...createStore(), ...data, soundEnabled:data.soundEnabled === true, conflicts:Array.isArray(data.conflicts) ? data.conflicts : [], permissions: data.permissions || (data.onboarded ? data.enabled : []), alertedIds: [...new Set([...(data.alertedIds || []), ...data.notices.map((n:Notice) => n.id)])]};
+      state.tasks = state.tasks.map(t => ({...t, reminderDeliveries: t.reminderDeliveries || (t.notifiedFor ? [{key:reminderKey(t), round:1, scheduledAt:new Date(reminderTime(t)).toISOString(), firedAt:t.reminderReceivedAt || new Date().toISOString()}] : []), notifiedFor: t.notifiedFor ? reminderKey(t) : undefined}));
+      return state;
+    }
+  } catch { /* Fresh state also works when storage is unavailable. */ }
+  return createStore();
+}
+export function lastReceived(state: Store, source: Source) {
+  return state.notices.filter(n => n.nguon === source).sort((a,b) => epoch(b.thoi_gian_nhan)-epoch(a.thoi_gian_nhan))[0]?.thoi_gian_nhan;
+}
 export function fixtures(base: number): Notice[] {
   const thoi_gian = new Date(epoch(inputDate(base + 2 * 86400000).slice(0, 10) + 'T23:59')).toISOString();
   const thoi_gian_nhan = new Date(base).toISOString();
@@ -41,18 +57,96 @@ export function simulationFixture(kind: 'regular' | 'assignment' | 'urgent', bas
   }
   return {id, loai: 'thong_bao_chung', khan: false, nguon: 'Teams', nguoi_gui, tieu_de: `Tài liệu thực hành mới · ${stamp}`, noi_dung: `Đã chia sẻ hướng dẫn kiểm tra biểu mẫu trong mục Tệp. Lượt mô phỏng ${stamp}.`, thoi_gian_nhan, da_doc: false};
 }
+function matchTask(state: Store, notice: Notice): Task | undefined {
+  if (notice.lich_id) return state.tasks.find(t => t.id === notice.lich_id && t.trang_thai !== 'da_huy' && !t.completed);
+  const a = notice.assignment;
+  if (!a?.mon_hoc.trim()) return;
+  const code = a.assignmentCode ?? assignmentCode(a.tieu_de);
+  if (!code) return;
+  const matches = state.tasks.filter(t => t.trang_thai !== 'da_huy' && !t.completed && normalize(t.mon_hoc) === normalize(a.mon_hoc) && (t.assignmentCode ?? assignmentCode(t.tieu_de)) === code);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+function queueConflict(state: Store, task: Suggestion & {deadlineVersion?:number}, notice: Notice, value: string, excerpt: string): Store {
+  const proposed = Number.isFinite(epoch(value)) ? new Date(epoch(value)).toISOString() : '';
+  if (proposed && epoch(task.thoi_gian) === epoch(proposed)) return state;
+  // Re-delivery with a different notification ID must not reopen an already decided proposal.
+  const id = `conflict/${task.id}/${reminderKey(task)}/${proposed || normalize(excerpt)}`;
+  if (state.conflicts.some(c => c.id === id)) return state;
+  return {...state, conflicts: [...state.conflicts, {id, taskId:task.id, noticeId:notice.id, oldDeadlineNoticeId:task.deadlineNoticeId || task.thong_bao_goc_id, oldDeadline:task.thoi_gian, newDeadline:proposed, excerpt, status:'pending'}]};
+}
 export function receive(state: Store, notices: Notice[]): Store {
-  const incoming = notices.filter(n => state.enabled.includes(n.nguon) && !state.notices.some(x => x.id === n.id));
-  if (!incoming.length) return state;
-  const suggestions = incoming.filter(n => n.assignment && !state.consumed.includes(n.id)).map(n => ({id: `suggestion-${n.id}`, thong_bao_goc_id: n.id, ...n.assignment!, nhac_truoc_gio: 1 as const, trang_thai: 'cho_xac_nhan' as const}));
-  return {...state, notices: [...incoming, ...state.notices], suggestions: [...state.suggestions, ...suggestions]};
+  let next = state;
+  for (const notice of notices) {
+    if (!next.enabled.includes(notice.nguon) || next.notices.some(n => n.id === notice.id)) continue;
+    next = {...next, notices:[notice, ...next.notices]};
+    if (!notice.assignment || next.consumed.includes(notice.id)) continue;
+    const target = matchTask(next, notice);
+    if (target) {
+      next = queueConflict(next, target, notice, notice.assignment.thoi_gian, notice.assignment.deadlineExcerpt || notice.noi_dung);
+      continue;
+    }
+    next = {...next, suggestions:[...next.suggestions, {id:`suggestion-${notice.id}`, thong_bao_goc_id:notice.id, ...notice.assignment, deadlineExcerpt:notice.assignment.deadlineExcerpt ?? deadlineIn(notice.noi_dung, notice.thoi_gian_nhan).deadlineExcerpt, assignmentCode:notice.assignment.assignmentCode ?? assignmentCode(notice.tieu_de), nhac_truoc_gio:1, repeatReminder:false, trang_thai:'cho_xac_nhan'}]};
+  }
+  return next;
+}
+export function receiveClassified(state: Store, notice: Notice, change?: Update): Store {
+  if (!state.enabled.includes(notice.nguon) || state.notices.some(n => n.id === notice.id)) return state;
+  if (!change) return receive(state, [notice]);
+  const target = [...state.tasks, ...state.suggestions].find(t => t.id === change.id);
+  if (!target) return receive(state, [{...notice, canh_bao_ai:notice.canh_bao_ai || 'Không tìm thấy nhiệm vụ để đối chiếu. Hạn đã lưu được giữ nguyên.'}]);
+  const incoming = {...notice, lich_id:target.id, changeField:change.field, oldInfo:target[change.field] || 'Chưa xác định', newInfo:change.value};
+  let next = receive(state, [{...incoming, assignment:undefined}]);
+  if (change.field === 'thoi_gian') {
+    // Even AI-linked changes require confirmation; unresolved deadlines never overwrite a saved one.
+    return queueConflict(next, target, incoming, change.value, notice.assignment?.deadlineExcerpt || notice.noi_dung);
+  }
+  const update = <T extends Suggestion>(item:T):T => item.id !== change.id ? item : {...item, [change.field]:change.value, thay_doi:[...(item.thay_doi || []), {thong_bao_id:notice.id, truong:change.field, gia_tri_cu:item[change.field] || '', gia_tri_moi:change.value, luc:notice.thoi_gian_nhan}]};
+  next = {...next, tasks:next.tasks.map(update), suggestions:next.suggestions.map(update)};
+  return next;
 }
 export function startDemo(state: Store, mode: Store['mode'], enabled: Source[]): Store {
-  return receive({...state, onboarded: true, mode, enabled}, fixtures(state.createdAt));
+  const next = {...state, onboarded:true, mode, enabled, permissions:[...new Set([...state.permissions,...enabled])]};
+  // Setup changes are configuration, not a new delivery of the original fixture set.
+  return state.onboarded ? next : receive(next, fixtures(state.createdAt));
+}
+export function updateTask<T extends Suggestion>(task:T, draft:Suggestion):T {
+  const changed = epoch(task.thoi_gian) !== epoch(draft.thoi_gian);
+  // A form may have been open while a reminder fired: preserve live delivery/status fields.
+  const {tieu_de,mon_hoc,requirements,thoi_gian,dia_diem,nhac_truoc_gio,repeatReminder,thay_doi,deadlineNoticeId} = draft;
+  return {...task, tieu_de,mon_hoc,requirements,thoi_gian,dia_diem,nhac_truoc_gio,repeatReminder,thay_doi,deadlineNoticeId, ...(changed ? {deadlineVersion:((task as Suggestion & {deadlineVersion?: number}).deadlineVersion || 0)+1, notifiedFor:undefined, reminderReceivedAt:undefined, reminderStoppedFor:undefined} : {})};
+}
+export function saveTask(state: Store, draft: Suggestion, edit: boolean, now: number): Store {
+  if (!draft.tieu_de.trim() || !Number.isFinite(epoch(draft.thoi_gian)) || epoch(draft.thoi_gian) <= now || ![1,2,8,24].includes(draft.nhac_truoc_gio)) return state;
+  const confirmed = {...draft, tieu_de:draft.tieu_de.trim(), thoi_gian:new Date(epoch(draft.thoi_gian)).toISOString()};
+  if (edit) return {...state, tasks:state.tasks.map(t => t.id === draft.id && t.trang_thai !== 'da_huy' ? updateTask(t, {...confirmed,thay_doi:t.thay_doi,deadlineNoticeId:t.deadlineNoticeId}) : t)};
+  if (!state.suggestions.some(s => s.id === draft.id && s.thong_bao_goc_id === draft.thong_bao_goc_id && s.trang_thai !== 'da_huy') || state.consumed.includes(draft.thong_bao_goc_id) || state.tasks.some(t => t.thong_bao_goc_id === draft.thong_bao_goc_id)) return state;
+  return {...state, suggestions:state.suggestions.filter(s => s.id !== draft.id), consumed:[...new Set([...state.consumed, draft.thong_bao_goc_id])], tasks:[...state.tasks, {...confirmed, id:`task-${draft.thong_bao_goc_id}`, completed:false, trang_thai:'da_luu', deadlineVersion:0, reminderDeliveries:[]}]};
+}
+export function resolveConflict(state: Store, id: string, accept: boolean, now: number): Store {
+  const conflict = state.conflicts.find(c => c.id === id && c.status === 'pending');
+  if (!conflict) return state;
+  const task = [...state.tasks, ...state.suggestions].find(t => t.id === conflict.taskId);
+  if (accept && (!task || epoch(task.thoi_gian) !== epoch(conflict.oldDeadline) || (task.trang_thai === 'da_huy' || (task as Task).completed || !Number.isFinite(epoch(conflict.newDeadline)) || epoch(conflict.newDeadline) <= now))) return state;
+  const update = <T extends Suggestion>(t:T):T => t.id !== conflict.taskId || !accept ? t : updateTask(t, {...t, thoi_gian:conflict.newDeadline, deadlineNoticeId:conflict.noticeId, thay_doi:[...(t.thay_doi || []), {thong_bao_id:conflict.noticeId, truong:'thoi_gian', gia_tri_cu:t.thoi_gian, gia_tri_moi:conflict.newDeadline, luc:new Date(now).toISOString()}]});
+  return {...state, tasks:state.tasks.map(update), suggestions:state.suggestions.map(update), conflicts:state.conflicts.map(c => c.id === id ? {...c, status:accept ? 'accepted' : 'kept'} : c.taskId === conflict.taskId && accept && c.status === 'pending' ? {...c,status:'kept'} : c)};
+}
+export function reminderSchedule(task: Task): {round:number; at:number}[] {
+  const first = reminderTime(task), due = epoch(task.thoi_gian), second = due-15*60000;
+  if (!Number.isFinite(first) || !Number.isFinite(due)) return [];
+  return [{round:1, at:first}, ...(task.repeatReminder && second > first && second < due ? [{round:2, at:second}] : [])];
+}
+export function pendingReminders(task: Task, now: number) {
+  if (task.completed || task.trang_thai === 'da_huy' || now >= epoch(task.thoi_gian) || task.reminderStoppedFor === reminderKey(task)) return [];
+  return reminderSchedule(task).filter(r => !(task.reminderDeliveries || []).some(d => d.key === reminderKey(task) && d.round === r.round));
 }
 export function fireReminders(state: Store, now: number): Store {
   let changed = false;
-  const tasks = state.tasks.map(t => { if (t.trang_thai !== 'da_huy' && !t.completed && now >= reminderTime(t) && t.notifiedFor !== reminderKey(t)) { changed = true; return {...t, notifiedFor: reminderKey(t), reminderReceivedAt: new Date(now).toISOString()}; } return t; });
+  const tasks = state.tasks.map(t => {
+    const due = pendingReminders(t, now).filter(r => now >= r.at);
+    if (!due.length) return t;
+    changed = true;
+    return {...t, notifiedFor:reminderKey(t), reminderReceivedAt:new Date(now).toISOString(), reminderDeliveries:[...(t.reminderDeliveries || []), ...due.map(r => ({key:reminderKey(t), round:r.round, scheduledAt:new Date(r.at).toISOString(), firedAt:new Date(now).toISOString()}))]};
+  });
   return changed ? {...state, tasks} : state;
 }
-export function sortedTasks(tasks: Task[]) { return [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || epoch(a.thoi_gian) - epoch(b.thoi_gian)); }
+export function sortedTasks(tasks: Task[]) { return [...tasks].sort((a,b) => Number(a.completed)-Number(b.completed) || epoch(a.thoi_gian)-epoch(b.thoi_gian)); }
