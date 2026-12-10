@@ -2,14 +2,14 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, Check, CheckCheck, ChevronRight, Circle, CircleCheck, Clock3, FastForward, BatteryFull, Signal, Wifi, LayoutDashboard, Link2, ListTodo, MapPin, MessageSquare, Pencil, RotateCcw, Settings2, ShieldCheck, Sparkles, TriangleAlert, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { SOURCES, STORAGE_KEY, createStore, epoch, fireReminders, formatDate, inputDate, loadStore, receive, reminderKey, reminderTime, sortedTasks, startDemo, timeOnly, urgentFixture, simulationFixture } from './model';
+import { SOURCES, STORAGE_KEY, createStore, epoch, fireReminders, formatDate, formatLastReceived, getSourceStates, grantSourcePermissions, inputDate, loadStore, markNoticeRead, receive, reminderKey, reminderTime, setEnabledSources, sortedTasks, startDemo, timeOnly, urgentFixture, simulationFixture } from './model';
 import type { Notice, Source, Store, Suggestion, Task } from './model';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource/be-vietnam-pro/800.css';
-import { SimulationControl } from './SimulationControl';
+import { SimulationControl, SourceStatusSummary } from './SimulationControl';
 import { classify, post, validSummary } from './api';
 import type { Summary } from './api';
 import './style.css';
@@ -42,7 +42,7 @@ function App() {
   const message = (text: string) => setToast(text);
   useEffect(() => { const changed = () => { setRoute(location.hash.slice(1) || '/s02'); }; window.addEventListener('hashchange', changed); return () => window.removeEventListener('hashchange', changed); }, []);
   useEffect(() => { scrollRef.current?.scrollTo(0, 0); mainRef.current?.focus({preventScroll:true}); }, [route]);
-  useEffect(() => { try { if (resetPending.current && !data.onboarded) localStorage.removeItem(STORAGE_KEY); else { resetPending.current = false; localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } setStorageError(false); } catch { setStorageError(true); } }, [data]);
+  useEffect(() => { try { if (resetPending.current && !data.onboarded) { resetPending.current = false; localStorage.removeItem(STORAGE_KEY); } else { resetPending.current = false; localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } setStorageError(false); } catch { setStorageError(true); } }, [data]);
   useLayoutEffect(() => {
     // Initial fixture loading is not a delivery; all later accepted notices use this queue.
     if (wasOnboarded.current) {
@@ -105,15 +105,16 @@ function App() {
     });
     setCustomOpen(false); go('/s02');
   };
+  const sourceStates = getSourceStates(data);
   let content: React.ReactNode;
-  if (screen === 's01') content = <Setup key={route} data={data} onSources={enabled => setData(prev => ({...prev, enabled}))} onFinish={finishSetup} onBack={() => go('/s02')}/>;
+  if (screen === 's01') content = <Setup key={route} data={data} onSources={enabled => setData(prev => setEnabledSources(prev, enabled))} onGrantPermission={() => setData(prev => grantSourcePermissions(prev))} onFinish={finishSetup} onBack={() => go('/s02')}/>;
   else if (screen === 's03') {
     const edit = route.split('/')[2] === 'edit'; const id = route.split('/')[3];
     const item = (edit ? data.tasks : data.suggestions).find(t => t.id === id);
     content = item ? <TaskForm key={route} item={item} notice={noticeFor(item.thong_bao_goc_id)} edit={edit} now={Date.now()+data.clockOffset} onSave={draft => save(draft,edit)} onCancel={() => go(edit ? `/s04/${id}` : '/s02')} onDrop={() => { setData(prev => ({...prev,suggestions:prev.suggestions.filter(s => s.id !== id), consumed:[...new Set([...prev.consumed, item.thong_bao_goc_id])]})); go('/s02'); message('Đã bỏ đề xuất. Thông báo gốc vẫn được giữ.'); }}/> : <Missing go={() => go('/s02')}/>;
   } else if (screen === 's04') { const task = data.tasks.find(t => t.id === route.split('/')[2]); content = task ? <TaskDetail task={task} notice={noticeFor(task.thong_bao_goc_id)} onBack={() => go('/s02')} onEdit={() => go(`/s03/edit/${task.id}`)} onComplete={() => complete(task.id)}/> : <Missing go={() => go('/s02')}/>; }
-  else if (screen === 'notifications') content = <NotificationFeed key={route} data={visibleData} initialOpen={route.split('/')[2] || null} onRead={id => setData(prev => ({...prev,notices:prev.notices.map(n => n.id === id ? {...n,da_doc:true} : n)}))} onOpenAll={() => go('/notifications')}/>;
-  else content = <Home onOpenAll={id => go(id ? `/notifications/${id}` : '/notifications')} data={visibleData} onSuggestion={id => go(`/s03/new/${id}`)} onTask={id => go(`/s04/${id}`)} onComplete={complete} onRead={id => setData(prev => ({...prev,notices:prev.notices.map(n => n.id === id ? {...n,da_doc:true} : n)}))}/>;
+  else if (screen === 'notifications') content = <NotificationFeed key={route} data={visibleData} initialOpen={route.split('/')[2] || null} onRead={id => setData(prev => markNoticeRead(prev, id))} onOpenAll={() => go('/notifications')}/>;
+  else content = <Home onOpenAll={id => go(id ? `/notifications/${id}` : '/notifications')} data={visibleData} onSuggestion={id => go(`/s03/new/${id}`)} onTask={id => go(`/s04/${id}`)} onComplete={complete} onRead={id => setData(prev => markNoticeRead(prev, id))}/>;
   return <div className="demo-stage">
     <div className="presenter-tools"><aside className="presentation" aria-label="Giới thiệu bản trải nghiệm">
       <a className="presentation-brand" href={data.onboarded ? '#/s02' : '#/s01'}><span className="brand-mark"><BookOpen size={27}/></span>nhịp học<span>.</span></a>
@@ -126,6 +127,7 @@ function App() {
     <section className="simulation-panel panel" aria-labelledby="simulation-title">
       <h2 id="simulation-title">Bảng điều khiển mô phỏng</h2>
       <p>{data.onboarded ? (data.enabled.includes('Teams') ? 'Gửi từ Teams · Nguồn đang bật.' : 'Teams đang tắt · Thông báo gửi thử sẽ bị lọc.') : 'Hoàn tất thiết lập trong điện thoại để gửi thông báo.'}</p>
+      <SourceStatusSummary sources={sourceStates}/>
       <div className="simulation-actions"><button className="button secondary" disabled={!data.onboarded || !data.enabled.length} onClick={() => setCustomOpen(true)}>Gửi thông báo tự nhập</button>
         <button className="button secondary" disabled={!data.onboarded} onClick={() => simulate('regular')}><Bell size={18}/>Gửi thông báo</button>
         <button className="button secondary" disabled={!data.onboarded} onClick={() => simulate('assignment')}><ListTodo size={18}/>Gửi thông báo bài tập</button>
@@ -144,7 +146,7 @@ function App() {
         {storageError && <p className="inline-error" role="alert">Trình duyệt không cho lưu dữ liệu. Dữ liệu hiện tại chỉ giữ đến khi tải lại trang.</p>}{content}
         {interview && <section className="interview-panel" aria-label="Chế độ phỏng vấn"><div><strong>Chế độ phỏng vấn</strong><small>Đồng hồ mô phỏng: {formatDate(Date.now()+data.clockOffset)}</small></div><button className="button secondary" onClick={warp}><FastForward size={16}/>Tua đến giờ nhắc</button><button className="button secondary" onClick={reset}><RotateCcw size={16}/>Đặt lại demo</button></section>}
       </main></div>
-      <SimulationControl sourcesEnabled={data.enabled.length > 0} onboarded={data.onboarded} teamsEnabled={data.enabled.includes('Teams')} onSimulate={simulate} onReset={reset} onCustom={() => setCustomOpen(true)}/>
+      <SimulationControl sourcesEnabled={data.enabled.length > 0} onboarded={data.onboarded} teamsEnabled={data.enabled.includes('Teams')} sources={sourceStates} onSimulate={simulate} onReset={reset} onCustom={() => setCustomOpen(true)}/>
       {customOpen && <CustomNotice enabled={data.enabled} onSend={sendCustom} onClose={() => setCustomOpen(false)}/>}
       {data.onboarded && (screen === 's01' || screen === 's02' || screen === 'notifications') && <nav className="bottom-nav" aria-label="Điều hướng ứng dụng"><a href="#/s02" className={screen === 's02' ? 'active' : ''} aria-current={screen === 's02' ? 'page' : undefined}><LayoutDashboard size={21}/><span>Trang chủ</span></a><a href="#/notifications" className={screen === 'notifications' ? 'active' : ''} aria-current={screen === 'notifications' ? 'page' : undefined}><Bell size={21}/><span>Thông báo</span></a><a href="#/s01" className={screen === 's01' ? 'active' : ''} aria-current={screen === 's01' ? 'page' : undefined}><Settings2 size={21}/><span>Nguồn tin</span></a></nav>}
 
@@ -153,11 +155,12 @@ function App() {
   </div>;
 
 }
-function Setup({data,onSources,onFinish,onBack}: {data: Store; onSources:(enabled:Source[])=>void; onFinish: (mode: Store['mode'], enabled: Source[])=>void; onBack:()=>void}) {
+function Setup({data,onSources,onGrantPermission,onFinish,onBack}: {data: Store; onSources:(enabled:Source[])=>void; onGrantPermission:()=>void; onFinish: (mode: Store['mode'], enabled: Source[])=>void; onBack:()=>void}) {
+  const sources = getSourceStates(data);
   const selected = data.enabled;
-  const [granted,setGranted] = useState(data.onboarded && data.mode === 'custom');
+  const granted = selected.length > 0 && selected.every(id => data.sources[id].hasPermission);
   const descriptions: Record<Source,string> = {Teams:'Lớp học, bài tập và thay đổi lịch học',Gmail:'Email từ giảng viên và nhà trường',Zalo:'Thông báo trong nhóm lớp',eHust:'Thông tin từ cổng đào tạo'};
-  return <div className="narrow setup"><div className="eyebrow">S01 · BẮT ĐẦU TỪ ĐÂY</div><h1>Đón thông báo.<br/><span>Chủ động việc học.</span></h1><p className="page-intro">Chọn nơi bạn thường nhận thông tin. Nhịp học sẽ giúp bạn nhận ra điều quan trọng và lưu lại việc cần làm.</p><section className="panel setup-panel"><div className="section-title"><div><Link2 size={20}/><h2>Nguồn thông báo của bạn</h2></div><span className="muted">{selected.length}/4 đã chọn</span></div><div className="source-options">{SOURCES.map(nguon => <label className={`source-option ${selected.includes(nguon) ? 'selected' : ''}`} key={nguon}><SourceIcon nguon={nguon}/><span><strong>{nguon}</strong><small>{descriptions[nguon]}</small></span><input type="checkbox" checked={selected.includes(nguon)} onChange={() => {onSources(selected.includes(nguon) ? selected.filter(s=>s!==nguon) : [...selected,nguon]);setGranted(false);}}/></label>)}</div><div className="privacy-note"><ShieldCheck size={21}/><p><strong>Bạn đang dùng bản mô phỏng</strong><br/>Không đăng nhập, không đọc tài khoản thật. Quyền và thông báo đều được giả lập ngay trên trình duyệt.</p></div><button className={`button permission ${granted ? 'granted' : ''}`} onClick={() => {setGranted(true);}}>{granted ? <CheckCheck size={18}/> : <ShieldCheck size={18}/>}Cấp quyền mô phỏng{granted && <span>Đã cấp</span>}</button>{selected.length === 0 && <p className="hint">Bạn đã tắt tất cả nguồn. S02 sẽ không nhận thông báo mới.</p>}<div className="setup-actions"><button className="button primary" onClick={() => onFinish('custom',selected)}>Tiếp tục<ArrowRight size={18}/></button><button className="button text" onClick={() => onFinish('demo',[...SOURCES])}>Để sau</button></div>{data.onboarded && <button className="back-link" onClick={onBack}><ArrowLeft size={16}/>Quay lại trang chủ</button>}</section><p className="under-note"><ShieldCheck size={14}/>Cấu hình được lưu riêng trên trình duyệt này.</p></div>;
+  return <div className="narrow setup"><div className="eyebrow">S01 · BẮT ĐẦU TỪ ĐÂY</div><h1>Đón thông báo.<br/><span>Chủ động việc học.</span></h1><p className="page-intro">Chọn nơi bạn thường nhận thông tin. Nhịp học sẽ giúp bạn nhận ra điều quan trọng và lưu lại việc cần làm.</p><section className="panel setup-panel"><div className="section-title"><div><Link2 size={20}/><h2>Nguồn thông báo của bạn</h2></div><span className="muted">{selected.length}/4 đã chọn</span></div><div className="source-options">{sources.map(source => <label className={`source-option ${source.isEnabled ? 'selected' : 'disabled'}`} key={source.id}><SourceIcon nguon={source.id}/><span className="source-info"><span className="source-head"><strong>{source.name}</strong><span className={`source-perm ${source.hasPermission ? 'granted' : ''}`}>{source.hasPermission ? 'Đã cấp quyền' : 'Chưa cấp quyền'}</span><span className={`source-unread ${source.unreadCount > 0 ? 'has-unread' : ''}`}>{source.unreadCount} chưa đọc</span></span><small className="source-desc">{descriptions[source.id]}</small><span className="source-meta"><Clock3 size={11} aria-hidden="true"/><span>{source.lastReceivedAt ? `Gần nhất: ${formatLastReceived(source.lastReceivedAt)}` : 'Chưa có thông báo'}</span></span></span><input type="checkbox" className="source-toggle" checked={source.isEnabled} onChange={() => onSources(source.isEnabled ? selected.filter(s=>s!==source.id) : [...selected,source.id])}/></label>)}</div><div className="privacy-note"><ShieldCheck size={21}/><p><strong>Bạn đang dùng bản mô phỏng</strong><br/>Không đăng nhập, không đọc tài khoản thật. Quyền và thông báo đều được giả lập ngay trên trình duyệt.</p></div><button className={`button permission ${granted ? 'granted' : ''}`} onClick={onGrantPermission}>{granted ? <CheckCheck size={18}/> : <ShieldCheck size={18}/>}Cấp quyền mô phỏng{granted && <span>Đã cấp</span>}</button>{selected.length === 0 && <p className="source-empty-warning" role="alert"><TriangleAlert size={15} aria-hidden="true"/><span>Bạn đã tắt hết cả 4 nguồn. Hãy bật tối thiểu 1 nguồn để nhận thông báo mới.</span></p>}<div className="setup-actions"><button className="button primary" onClick={() => onFinish('custom',selected)}>Tiếp tục<ArrowRight size={18}/></button><button className="button text" onClick={() => onFinish('demo',[...SOURCES])}>Để sau</button></div>{data.onboarded && <button className="back-link" onClick={onBack}><ArrowLeft size={16}/>Quay lại trang chủ</button>}</section><p className="under-note"><ShieldCheck size={14}/>Cấu hình được lưu riêng trên trình duyệt này.</p></div>;
 }
 function Home({data,onSuggestion,onTask,onComplete,onRead,onOpenAll}: {data: Store; onSuggestion:(id:string)=>void; onTask:(id:string)=>void; onComplete:(id:string)=>void; onRead:(id:string)=>void; onOpenAll:(id?:string)=>void}) {
   const suggestionsRef = useRef<HTMLDetailsElement>(null);

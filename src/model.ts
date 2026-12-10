@@ -5,17 +5,96 @@ export type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type Notice = ThongBao & { canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan'] } };
 export type Suggestion = LichHen & { mon_hoc: string; requirements: string };
 export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string };
-export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
+export type SourceState = {
+  id: Source;
+  name: Source;
+  isEnabled: boolean;
+  hasPermission: boolean;
+  lastReceivedAt: string | null;
+  unreadCount: number;
+};
+export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
 export const epoch = (value: string) => Date.parse(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + ':00+07:00');
 export function inputDate(ms: number) { return new Date(ms + 7 * 3600000).toISOString().slice(0, 16); }
 export function formatDate(value: string | number) { const ms = typeof value === 'number' ? value : epoch(value); return Number.isFinite(ms) ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms) : 'Chưa xác định'; }
+export function formatLastReceived(value: string | null | undefined): string {
+  if (!value) return 'Chưa có thông báo';
+  const ms = epoch(value);
+  if (!Number.isFinite(ms)) return 'Chưa có thông báo';
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', hour12: false }).formatToParts(ms);
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '00';
+  const hour = get('hour') === '24' ? '00' : get('hour');
+  return `${hour}:${get('minute')} ${get('day')}/${get('month')}`;
+}
 export function timeOnly(value: string) { return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
 export const reminderTime = (task: Suggestion) => epoch(task.thoi_gian) - task.nhac_truoc_gio * 3600000;
 export const reminderKey = (task: Suggestion) => `${task.thoi_gian}/${task.nhac_truoc_gio}`;
 export function isUrgent(noi_dung: string) { return /đổi phòng|đổi giờ|hủy buổi học/i.test(noi_dung); }
-export function createStore(): Store { return {version: 2, onboarded: false, mode: 'demo', enabled: [...SOURCES], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now()}; }
-export function loadStore(): Store { try { const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (data?.version === 2 && Array.isArray(data.tasks) && Array.isArray(data.notices) && Array.isArray(data.suggestions) && Array.isArray(data.enabled) && Array.isArray(data.consumed)) return data; } catch { /* A fresh demo also works when storage is unavailable. */ } return createStore(); }
+function latestIso(a: string | null | undefined, b: string | null | undefined): string | null {
+  const msA = a ? epoch(a) : NaN;
+  const msB = b ? epoch(b) : NaN;
+  if (Number.isFinite(msA) && Number.isFinite(msB)) return msB > msA ? b! : a!;
+  if (Number.isFinite(msB)) return b!;
+  if (Number.isFinite(msA)) return a!;
+  return null;
+}
+export function syncSources(
+  enabled: Source[],
+  notices: Notice[],
+  existing?: Partial<Record<Source, Partial<SourceState>>>,
+  fallbackGranted = false,
+): Record<Source, SourceState> {
+  const result = {} as Record<Source, SourceState>;
+  for (const id of SOURCES) {
+    const prev = existing?.[id];
+    const isEnabled = enabled.includes(id);
+    let lastReceivedAt = typeof prev?.lastReceivedAt === 'string' ? prev.lastReceivedAt : null;
+    let unreadCount = 0;
+    for (const notice of notices) {
+      if (notice.nguon !== id) continue;
+      if (!notice.da_doc) unreadCount++;
+      lastReceivedAt = latestIso(lastReceivedAt, notice.thoi_gian_nhan);
+    }
+    const hasPermission = typeof prev?.hasPermission === 'boolean' ? prev.hasPermission : (fallbackGranted && isEnabled);
+    result[id] = { id, name: id, isEnabled, hasPermission, lastReceivedAt, unreadCount };
+  }
+  return result;
+}
+export function getSourceStates(state: Store): SourceState[] {
+  return SOURCES.map(id => state.sources[id]);
+}
+export function setEnabledSources(state: Store, enabled: Source[]): Store {
+  const validEnabled = SOURCES.filter(s => enabled.includes(s));
+  return { ...state, enabled: validEnabled, sources: syncSources(validEnabled, state.notices, state.sources) };
+}
+export function grantSourcePermissions(state: Store): Store {
+  const updated: Partial<Record<Source, Partial<SourceState>>> = { ...state.sources };
+  for (const id of SOURCES) {
+    const current = state.sources[id];
+    updated[id] = { ...current, hasPermission: state.enabled.includes(id) ? true : current.hasPermission };
+  }
+  return { ...state, sources: syncSources(state.enabled, state.notices, updated) };
+}
+export function markNoticeRead(state: Store, id: string): Store {
+  const notices = state.notices.map(n => n.id === id ? { ...n, da_doc: true } : n);
+  return { ...state, notices, sources: syncSources(state.enabled, notices, state.sources) };
+}
+export function createStore(): Store {
+  const enabled: Source[] = [...SOURCES];
+  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now() };
+}
+export function loadStore(): Store {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (data?.version === 2 && Array.isArray(data.tasks) && Array.isArray(data.notices) && Array.isArray(data.suggestions) && Array.isArray(data.enabled) && Array.isArray(data.consumed)) {
+      const enabled = SOURCES.filter(s => data.enabled.includes(s));
+      const fallbackGranted = Boolean(data.onboarded && data.mode === 'custom');
+      return { ...data, enabled, sources: syncSources(enabled, data.notices, data.sources, fallbackGranted) };
+    }
+  } catch { /* A fresh demo also works when storage is unavailable. */ }
+  return createStore();
+}
 export function fixtures(base: number): Notice[] {
   const thoi_gian = new Date(epoch(inputDate(base + 2 * 86400000).slice(0, 10) + 'T23:59')).toISOString();
   const thoi_gian_nhan = new Date(base).toISOString();
@@ -45,10 +124,13 @@ export function receive(state: Store, notices: Notice[]): Store {
   const incoming = notices.filter(n => state.enabled.includes(n.nguon) && !state.notices.some(x => x.id === n.id));
   if (!incoming.length) return state;
   const suggestions = incoming.filter(n => n.assignment && !state.consumed.includes(n.id)).map(n => ({id: `suggestion-${n.id}`, thong_bao_goc_id: n.id, ...n.assignment!, nhac_truoc_gio: 1 as const, trang_thai: 'cho_xac_nhan' as const}));
-  return {...state, notices: [...incoming, ...state.notices], suggestions: [...state.suggestions, ...suggestions]};
+  const nextNotices = [...incoming, ...state.notices];
+  return {...state, notices: nextNotices, suggestions: [...state.suggestions, ...suggestions], sources: syncSources(state.enabled, nextNotices, state.sources)};
 }
 export function startDemo(state: Store, mode: Store['mode'], enabled: Source[]): Store {
-  return receive({...state, onboarded: true, mode, enabled}, fixtures(state.createdAt));
+  const validEnabled = SOURCES.filter(s => enabled.includes(s));
+  const next: Store = {...state, onboarded: true, mode, enabled: validEnabled, sources: syncSources(validEnabled, state.notices, state.sources)};
+  return receive(next, fixtures(state.createdAt));
 }
 export function fireReminders(state: Store, now: number): Store {
   let changed = false;
