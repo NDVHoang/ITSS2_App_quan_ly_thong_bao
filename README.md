@@ -2,6 +2,39 @@
 
 Ứng dụng React + TypeScript + Vite, giao diện tiếng Việt, dữ liệu giả lập và `localStorage`. Trên máy tính, trang web bọc ứng dụng trong khung điện thoại rộng 430 px. Trên điện thoại, ứng dụng chiếm toàn màn hình trình duyệt. Không cần cài app hoặc đăng nhập.
 
+## Bản hoàn thiện 7 task — 10/12/2026
+
+Xem [báo cáo bàn giao và bằng chứng kiểm thử](artifacts/MVP_HANDOFF.md). Báo cáo cũ trong `artifacts/TEST_REPORT.md` là lịch sử của đợt phát triển trước.
+
+Âm cảnh báo khẩn đã đổi thành một chuỗi 6 nhịp cao–thấp trong khoảng 1,3 giây. Xem [kịch bản kiểm thử âm cảnh báo](artifacts/URGENT_SOUND_TESTS.md) để chạy test tự động và nghiệm thu bằng tai trên thiết bị.
+
+| Task | Chức năng và cách demo |
+| --- | --- |
+| 1 | Mở **Nguồn tin**: từng nguồn có công tắc, quyền mô phỏng, lần nhận cuối `HH:mm dd/MM` theo Việt Nam. Tắt Teams rồi gửi thử để thấy tin bị chặn. Bật lại chỉ thay đổi lần nhận cuối khi nhận tin mới; cấu hình không nạp lại fixtures. |
+| 2 | Bật **Âm báo tin khẩn** trong Nguồn tin, gửi tin khẩn. Mỗi ID nhận mới chỉ thử phát một chuỗi âm cảnh báo. Tin thường, nguồn tắt, ID trùng và mở lại tin không phát. Reload giữ lựa chọn; nếu trình duyệt chặn âm, bật lại công tắc để cấp tương tác. Banner hoạt động độc lập với âm/rung. |
+| 3 | Tab **Thông báo**: kết hợp nguồn/mức khẩn/loại, phân trang; mở tin tự đánh dấu đã đọc. Cờ đọc lưu theo ID; bộ lọc chỉ giữ khi màn hình còn mở, reset khi rời trang/reload. Nguyên văn giữ xuống dòng. |
+| 4 | **Gửi thông báo tự nhập**: tiêu đề `Bài tập 03`, nội dung `Môn Toán: Giao bài ngày 01/01/2030. Hạn nộp 23:00 03/01/2030.` sẽ tạo đề xuất. Đổi đoạn hạn thành `nộp trước buổi học sau` hoặc bỏ giờ sẽ để trống hạn. API lỗi vẫn tạo đề xuất bằng quy tắc và lưu cảnh báo. Dùng năm/ngày còn ở tương lai khi tự demo. |
+| 5 | Mở **Chờ xác nhận** → sửa tên/môn/hạn/mốc nhắc → lưu → xem chi tiết. Hủy hoặc rời form không tạo task. Hạn phải hợp lệ và sau giờ demo; lưu liên tiếp không tạo trùng. |
+| 6 | Sau khi lưu task, gửi tin tự nhập, chọn **Liên kết nhiệm vụ (nếu biết)**, nội dung `Hạn nộp mới: 23:00 06/01/2030.`. Mở **Hạn cần đối chiếu** để giữ cũ/nhận mới. Đóng hoặc Escape giữ nguyên hạn và mục chờ. Không liên kết ID thì chỉ ghép môn khớp và mã bài cụ thể khớp duy nhất. Hạn thiếu giờ chỉ cho giữ cũ và bổ sung qua Chỉnh sửa. |
+| 7 | Trong S03, bật **Nhắc lặp** (mặc định tắt), lưu. Mở `/?interview=1` rồi bấm **Tua đến giờ nhắc** hai lần: lượt đầu theo mốc chọn, lượt hai trước hạn 15 phút. Log được lưu theo task/phiên hạn/lượt; đổi hạn tạo phiên mới. Tắt lặp, hoàn thành, hủy hoặc quá hạn sẽ ngừng các lượt còn lại. |
+
+Chạy kiểm tra từ PowerShell:
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+`typecheck` kiểm tra cả frontend và backend; chạy `npm.cmd ci` trong `server/` trước lần kiểm tra đầu. Để kiểm thử mọi nhánh AI bằng mock mà không cần key, chạy frontend ở terminal thứ nhất:
+
+```powershell
+$env:VITE_API_BASE_URL = 'http://127.0.0.1:3000'
+npm.cmd run dev -- --port 4173
+```
+
+Ở terminal thứ hai chạy `npm.cmd test`. Playwright chặn request AI bằng route mock trong các ca cần phản hồi AI, không cần backend đang chạy. Những request không được mock sẽ dùng đường dự phòng khi không có backend. Có thể cài Edge nếu máy chưa có bằng `npx.cmd playwright install msedge`. Backend có bộ test riêng: chạy `npm.cmd test` và `npm.cmd run build` từ thư mục `server/`.
+
 ## Chạy trong workspace
 
 Yêu cầu Node.js 20.19 trở lên và npm. Trong PowerShell có thể dùng `npm.cmd` thay cho `npm` nếu máy chặn script `npm.ps1`.
@@ -32,7 +65,7 @@ npm run preview -- --port 4173
 
 | Màn hình | Đường dẫn hash | Hành vi |
 | --- | --- | --- |
-| S01 | `#/s01` | Chọn Teams, Gmail, Zalo, eHust; cấp quyền giả lập rồi tiếp tục; để sau dùng cả bốn nguồn; quay lại bỏ cấu hình chưa lưu. |
+| S01 | `#/s01` | Chọn Teams, Gmail, Zalo, eHust; nguồn và âm báo tự lưu; cấp quyền mô phỏng hoặc tiếp tục để cấp giả lập cho nguồn chọn; để sau dùng cả bốn nguồn. |
 | S02 | `#/s02` | Thống kê, đề xuất chờ xác nhận, nhiệm vụ đã lưu và 3 thông báo mới nhất. |
 | Thông báo | `#/notifications` | Danh sách thông báo, phân trang 10 tin, sắp xếp mới/cũ, lọc nguồn/loại/mức khẩn, tóm tắt và xem nội dung. |
 | S03 | `#/s03/new/:id` hoặc `#/s03/edit/:id` | Cùng một biểu mẫu xác nhận/chỉnh sửa. Báo lỗi cạnh trường, giữ dữ liệu đang nhập, lưu hoặc hủy về đúng nơi mở. |
@@ -46,7 +79,7 @@ Thanh điều hướng dưới gồm Trang chủ, Thông báo và Nguồn tin. B
 - Tin từ nguồn bị tắt không được nhận mới. Thông báo và nhiệm vụ đã nhận trước đó vẫn được giữ.
 - Có một bài tập Công nghệ Web với hạn rõ ràng và một bài Tiếng Nhật với hạn “nộp trước buổi học sau”; bài thứ hai để trống hạn cho người dùng bổ sung.
 - Mỗi thông báo sinh tối đa một đề xuất. Lưu hoặc bỏ đề xuất sẽ ghi nhận nó đã được xử lý, tránh sinh lại khi mở thiết lập hoặc tải lại.
-- Mặc định nhắc trước 1 giờ, có thể chọn 1, 2, 8 hoặc 24 giờ. Giờ nhắc bằng hạn nộp trừ mốc đã chọn. Khi sửa hạn/mốc, lượt nhắc được cập nhật.
+- Mặc định nhắc trước 1 giờ, có thể chọn 1, 2, 8 hoặc 24 giờ. Giờ nhắc bằng hạn nộp trừ mốc đã chọn. Nhắc lặp mặc định tắt; khi bật có tối đa hai lượt mỗi phiên hạn, lượt hai ở hạn trừ 15 phút nếu muộn hơn lượt đầu. Sửa hạn tạo phiên mới; sửa mốc nhắc giữ dấu các lượt đã phát.
 - Các ngày giờ dùng giờ Việt Nam, UTC+7, không phụ thuộc múi giờ của máy phỏng vấn.
 - Hạn nộp phải hợp lệ và sau thời gian hiện tại của demo. Nếu giờ nhắc đã qua nhưng hạn nộp còn ở tương lai, lời nhắc xuất hiện sau khi lưu.
 - Nhiệm vụ chưa hoàn thành được xếp theo hạn gần nhất; nhiệm vụ hoàn thành nằm sau và không được phát lời nhắc.
@@ -99,7 +132,7 @@ Tài liệu giải pháp 3 trang đính kèm là cơ sở cho hai nhóm chức n
 
 Xem [server/README.md](server/README.md) để chạy API Hono hoặc deploy Render. Frontend dùng `VITE_API_BASE_URL` (ví dụ `http://localhost:3000`); đặt biến trước khi build. Không đặt API key trong biến `VITE_*`. Không cấu hình API hoặc API lỗi: phân loại dùng regex và tóm tắt nhanh liệt kê đủ tiêu đề.
 
-Hai bảng mô phỏng dùng chung biểu mẫu **Gửi thông báo tự nhập**. Chỉ chọn nguồn đang bật. Lịch mới vào **Chờ xác nhận** (mặc định đóng), người dùng kiểm tra rồi lưu; thay đổi lịch đã ghép được cập nhật ngay và giữ lịch sử. Banner nền tối hiện khoảng 5 giây trước khi tin vào dòng thời gian. Nút **Tóm tắt** hỗ trợ hôm nay, từ lần mở trước và 7 ngày qua.
+Hai bảng mô phỏng dùng chung biểu mẫu **Gửi thông báo tự nhập**. Chỉ chọn nguồn đang bật. Lịch mới vào **Chờ xác nhận** (mặc định đóng), người dùng kiểm tra rồi lưu. Thay đổi hạn đã ghép tạo mục đối chiếu, chỉ cập nhật khi chấp nhận; đổi phòng/hủy có ID vẫn cập nhật và giữ lịch sử. Banner nền tối hiện khoảng 5 giây trước khi tin vào dòng thời gian. Nút **Tóm tắt** hỗ trợ hôm nay, từ lần mở trước và 7 ngày qua.
 
 Dữ liệu dùng key localStorage v2; dữ liệu v1 không migrate. Backend không lưu hay log nội dung thông báo. Chưa kết nối tài khoản nguồn thật hoặc push notification khi đóng trình duyệt.
 
