@@ -1,5 +1,6 @@
 import type { Notice, Store, LichHen } from './model';
-import { isUrgent } from './model';
+import { isUrgent, epoch } from './model';
+import { extractAssignment, deadlineIn, assignmentCode, normalize } from './extraction';
 const base = (import.meta as ImportMeta & {env: Record<string, string | undefined>}).env.VITE_API_BASE_URL;
 export async function post(path: string, input: unknown): Promise<unknown> {
   if (!base) throw new Error('Chưa cấu hình API');
@@ -8,10 +9,14 @@ export async function post(path: string, input: unknown): Promise<unknown> {
   return response.json();
 }
 function record(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null; }
-function iso(value: unknown): value is string { return typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value)); }
+function iso(value: unknown): value is string { return typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(epoch(value)); }
 export async function classify(notice: Notice, state: Store): Promise<{notice: Notice; update?: {id: string; field: 'dia_diem' | 'thoi_gian' | 'trang_thai'; value: string}}> {
-  const fallback = {...notice, loai: isUrgent(notice.noi_dung) ? 'thay_doi_lich' as const : 'thong_bao_chung' as const, khan:isUrgent(notice.noi_dung)};
-  let warning = 'Không thể phân loại bằng AI. Đang dùng phân loại dự phòng; lịch chưa được tạo hoặc cập nhật.';
+  const linked = state.tasks.find(t=>t.id===notice.lich_id && !t.completed && t.trang_thai !== 'da_huy');
+  const rawDeadline = deadlineIn(`${notice.tieu_de}\n${notice.noi_dung}`, notice.thoi_gian_nhan);
+  const extracted = extractAssignment(notice) || (linked && rawDeadline.deadlineExcerpt ? {tieu_de:linked.tieu_de, mon_hoc:linked.mon_hoc, requirements:notice.noi_dung, ...rawDeadline, assignmentCode:linked.assignmentCode, nhan:linked.nhan} : undefined);
+  const urgent = isUrgent(`${notice.tieu_de} ${notice.noi_dung}`);
+  const fallback: Notice = {...notice, assignment:extracted, loai:extracted ? 'lich' : urgent ? 'thay_doi_lich' : 'thong_bao_chung', khan:urgent};
+  let warning = 'Không thể phân loại bằng AI. Đang dùng phân loại dự phòng; hãy đối chiếu tin gốc và xác nhận hạn trước khi lưu.';
   try {
     const result = await post('classify', {...notice, thoi_gian_hien_tai:new Date(Date.now()+state.clockOffset).toISOString(), lich_hien_co:[...state.suggestions,...state.tasks].filter(t=>t.trang_thai!=='da_huy' && Number.isFinite(Date.parse(t.thoi_gian))).map(({id,tieu_de,mon_hoc,thoi_gian,dia_diem})=>({id,tieu_de,mon_hoc,thoi_gian,dia_diem}))});
     if (record(result) && typeof result.do_tin_cay === 'number' && result.do_tin_cay >= 0 && result.do_tin_cay < .7) warning = 'AI chưa đủ chắc chắn. Đang dùng phân loại dự phòng; bạn cần kiểm tra ngày giờ trong tin gốc.';
@@ -19,19 +24,29 @@ export async function classify(notice: Notice, state: Store): Promise<{notice: N
     const next = {...notice, khan:result.khan};
     if (result.loai === 'lich') {
       const l = result.lich;
-      if (!record(l) || typeof l.tieu_de !== 'string' || !iso(l.thoi_gian) || (l.mon_hoc !== undefined && typeof l.mon_hoc !== 'string') || (l.dia_diem !== undefined && typeof l.dia_diem !== 'string') || !['bai_tap','thi','buoi_hoc','khac'].includes(String(l.nhan))) throw new Error('Lịch không hợp lệ');
-      return {notice:{...next,loai:'lich',assignment:{tieu_de:l.tieu_de,mon_hoc:typeof l.mon_hoc==='string'?l.mon_hoc:'',thoi_gian:l.thoi_gian,dia_diem:typeof l.dia_diem==='string'?l.dia_diem:undefined,nhan:l.nhan as LichHen['nhan'],requirements:notice.noi_dung}}};
+      if (!record(l) || typeof l.tieu_de !== 'string' || !l.tieu_de.trim() || !(l.thoi_gian === '' || iso(l.thoi_gian)) || (l.mon_hoc !== undefined && typeof l.mon_hoc !== 'string') || (l.dia_diem !== undefined && typeof l.dia_diem !== 'string') || !['bai_tap','thi','buoi_hoc','khac'].includes(String(l.nhan))) throw new Error('Lịch không hợp lệ');
+      const deadline = rawDeadline;
+      const isAssignment = !!extracted || l.nhan === 'bai_tap';
+      return {notice:{...next,loai:'lich',assignment:{tieu_de:l.tieu_de,mon_hoc:typeof l.mon_hoc==='string'?l.mon_hoc:'',thoi_gian:isAssignment ? deadline.thoi_gian : l.thoi_gian,deadlineExcerpt:deadline.deadlineExcerpt,assignmentCode:extracted?.assignmentCode,dia_diem:typeof l.dia_diem==='string'?l.dia_diem:undefined,nhan:l.nhan as LichHen['nhan'],requirements:notice.noi_dung}}};
     }
     if (result.loai === 'thay_doi_lich') {
       const c = result.thay_doi;
       if (!record(c) || !(c.lich_id === null || typeof c.lich_id === 'string') || !['doi_phong','doi_gio','huy'].includes(String(c.kieu))) throw new Error('Thay đổi không hợp lệ');
       const field = c.kieu === 'huy' ? 'trang_thai' : c.kieu === 'doi_gio' ? 'thoi_gian' : 'dia_diem';
       const value = c.kieu === 'huy' ? 'da_huy' : c.kieu === 'doi_gio' ? c.thoi_gian_moi : c.dia_diem_moi;
-      if (typeof value !== 'string' || (field === 'thoi_gian' && !iso(value))) throw new Error('Giá trị không hợp lệ');
-      return {notice:{...next,loai:'thay_doi_lich',...(c.lich_id ? {lich_id:c.lich_id} : {})},update:c.lich_id ? {id:c.lich_id,field,value} : undefined};
+      if (typeof value !== 'string' || (field === 'thoi_gian' && value !== '' && !iso(value))) throw new Error('Giá trị không hợp lệ');
+      const targetId = notice.lich_id || c.lich_id;
+      if (field === 'thoi_gian' && targetId && !notice.lich_id) {
+        const code = extracted?.assignmentCode;
+        const matches = [...state.tasks,...state.suggestions].filter(t=>t.trang_thai!=='da_huy' && code && extracted?.mon_hoc && normalize(t.mon_hoc)===normalize(extracted.mon_hoc) && (t.assignmentCode ?? assignmentCode(t.tieu_de))===code);
+        if (matches.length !== 1 || matches[0].id !== targetId) return {notice:{...fallback,canh_bao_ai:'AI đề xuất ghép lịch nhưng chưa đủ môn và mã bài để xác minh. Hạn đã lưu được giữ nguyên; bạn có thể gửi lại với nhiệm vụ được liên kết.'}};
+      }
+      const deadline = rawDeadline;
+      const safeValue = field === 'thoi_gian' && deadline.deadlineExcerpt ? deadline.thoi_gian : value;
+      return {notice:{...next,loai:'thay_doi_lich',assignment:extracted,...(targetId ? {lich_id:targetId as string} : {})},update:targetId ? {id:targetId as string,field,value:safeValue} : undefined};
     }
     if (result.loai !== 'thong_bao_chung') throw new Error('Loại không hợp lệ');
-    return {notice:{...next,loai:'thong_bao_chung'}};
+    return extracted ? {notice:{...fallback,canh_bao_ai:'AI không nhận diện bài tập. Đang dùng trích xuất dự phòng; hãy kiểm tra hạn.'}} : {notice:{...next,loai:'thong_bao_chung'}};
   } catch { return {notice:{...fallback,canh_bao_ai:warning}}; }
 }
 export type Summary = {tong_quan:string; muc:{thong_bao_ids:string[];noi_dung:string;thoi_gian?:string;khan:boolean}[];so_thong_bao:number};
