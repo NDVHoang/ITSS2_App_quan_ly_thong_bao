@@ -145,3 +145,14 @@ footer>span:last-child{text-align:right}
 .demo-label{font-size:9px}
 .button.secondary{font-size:11px}
 .back-link{min-height:44px}
+.source-option small { display: block; }
+.sound-option { display: flex !important; align-items: center; gap: 10px; margin-top: 16px; cursor: pointer; }
+.sound-option input { width: 18px; height: 18px; margin: 0; flex: 0 0 18px; }
+.notice-original-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.original-notice h3, .expanded-notice h3 { overflow-wrap: anywhere; }
+.unread-count { color: var(--muted, #64748b); font-size: 12px; }
+.conflict-list { margin-top: 16px; padding: 16px; }
+.conflict-list button { width: 100%; margin-top: 8px; white-space: normal; overflow-wrap: anywhere; }
+.conflict-dialog section { padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+.conflict-dialog small, .conflict-dialog strong { display: block; margin: 8px 0; }
+.conflict-dialog .icon-button { float: right; }
