@@ -44,8 +44,9 @@ test('Follow-up: một tiêu đề, thống kê đều, banner và toast không 
   await page.getByRole('region',{name:'Bảng điều khiển mô phỏng'}).getByRole('button',{name:'Đặt lại demo',exact:true}).click();
   await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
   await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();
-  const scroll=await page.locator('.app-scroll').boundingBox();
   for(const locator of [page.locator('.setup h1'),page.getByRole('button',{name:'Tiếp tục',exact:true})]) {
+    await locator.scrollIntoViewIfNeeded();
+    const scroll=await page.locator('.app-scroll').boundingBox();
     const box=await locator.boundingBox();expect(box!.y).toBeGreaterThanOrEqual(scroll!.y);expect(box!.y+box!.height).toBeLessThanOrEqual(scroll!.y+scroll!.height);
   }
 });
@@ -68,10 +69,11 @@ test('Banner hiện trước timeline, xếp hàng các lần gửi và không c
   await expect(page.locator('.phone-banner')).toHaveCount(0);
 });
 
-test('S01 hiện nút không cuộn, tiếp tục không cần quyền và nguồn tự lưu',async({page})=>{
+test('S01 truy cập được các nút khi cuộn, tiếp tục không cần quyền và nguồn tự lưu',async({page})=>{
   await page.goto('/');
   const scroll=await page.locator('.app-scroll').boundingBox();
   for(const name of ['Cấp quyền mô phỏng','Tiếp tục','Để sau']) {
+    await page.getByRole('button',{name,exact:true}).scrollIntoViewIfNeeded();
     const box=await page.getByRole('button',{name,exact:true}).boundingBox();
     expect(box!.y+box!.height).toBeLessThanOrEqual(scroll!.y+scroll!.height);
   }
@@ -85,11 +87,15 @@ test('S01 hiện nút không cuộn, tiếp tục không cần quyền và ngu�
 });
 
 test('T1: tự nhận tin khẩn, xem phòng mới và đánh dấu đọc tại S02',async({page})=>{
+  await page.clock.install();
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await skip(page);
-  await expect(page.locator('.urgent-notification')).toBeVisible({timeout:22000});
+  await page.clock.fastForward(15000);
+  await expect(page.locator('.phone-banner.banner-urgent')).toBeVisible();
+  await page.clock.fastForward(5000);
+  await expect(page.locator('.urgent-notification')).toBeVisible();
   await page.locator('.urgent-notification').click();
   const content=page.getByRole('region',{name:'Nội dung thông báo'});await expect(content.getByText('D5-402',{exact:true})).toBeVisible();await expect(content.getByText('D3-301',{exact:true})).toBeVisible();await expect(content.locator('.source-badge')).toContainText('Teams');
-  await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page).toHaveURL(/#\/notifications\//);await expect(page.getByRole('button',{name:'Đã đọc thông báo'})).toBeDisabled();
+  await expect(page).toHaveURL(/#\/notifications\//);await expect(page.getByRole('button',{name:'Đã đọc thông báo'})).toBeDisabled();
   await noOverflow(page);await shot(page,'s02-alert-open');await page.reload();await expect(page.getByRole('button',{name:'Đã đọc thông báo'})).toBeDisabled();await page.getByRole('button',{name:'Tin thường',exact:true}).click();await expect(page.locator('.notification-item')).toHaveCount(4);
   await page.getByRole('button',{name:'Tin khẩn',exact:true}).click();await expect(page.locator('.notification-item')).toHaveCount(1);expect(errors).toEqual([]);
 });

@@ -20,7 +20,7 @@ test('Trang chủ hiện ba tin; tab Thông báo dành riêng cho danh sách đ�
   const title = await first.locator('strong').innerText();
   await first.click();
   await expect(page.getByRole('region', {name:'Nội dung thông báo'})).toContainText(title);
-  await page.getByRole('button', {name:'Đánh dấu đã đọc',exact:true}).click();
+  await expect(page.getByRole('button', {name:'Đã đọc thông báo',exact:true})).toBeDisabled();
   await page.reload();
   await expect(page.getByRole('button', {name:'Đã đọc thông báo',exact:true})).toBeDisabled();
   await page.getByRole('link', {name:'Trang chủ',exact:true}).click();
