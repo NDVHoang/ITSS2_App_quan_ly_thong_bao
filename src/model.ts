@@ -2,7 +2,8 @@ export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust'] as const;
 export type Source = typeof SOURCES[number];
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
-export type Notice = ThongBao & { canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
+export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
+export type Notice = ThongBao & { urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
 export type Suggestion = LichHen & { mon_hoc: string; requirements: string; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number };
 export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string };
 export type SourceState = {
@@ -13,7 +14,7 @@ export type SourceState = {
   lastReceivedAt: string | null;
   unreadCount: number;
 };
-export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
+export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; audioEnabled: boolean; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
 export const epoch = (value: string) => Date.parse(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + ':00+07:00');
 export function inputDate(ms: number) { return new Date(ms + 7 * 3600000).toISOString().slice(0, 16); }
@@ -30,7 +31,36 @@ export function formatLastReceived(value: string | null | undefined): string {
 export function timeOnly(value: string) { return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
 export const reminderTime = (task: Suggestion) => epoch(task.thoi_gian) - task.nhac_truoc_gio * 3600000;
 export const reminderKey = (task: Suggestion) => `${task.thoi_gian}/${task.nhac_truoc_gio}`;
-export function isUrgent(noi_dung: string) { return /đổi phòng|đổi giờ|hủy buổi học/i.test(noi_dung); }
+const URGENT_KEYWORD_RE = /đổi\s*phòng|đổi\s*lớp|đổi\s*giờ|hủy\s*(?:buổi\s*)?học|nghỉ\s*học\s*đột\s*xuất|thi\s*đột\s*xuất/i;
+function isWithinHours(eventTime: string | number | null | undefined, nowMs: number, hours: number): boolean {
+  if (eventTime === null || eventTime === undefined || eventTime === '') return false;
+  const ms = typeof eventTime === 'number' ? eventTime : epoch(eventTime);
+  return Number.isFinite(ms) && ms >= nowMs && ms - nowMs <= hours * 3600000;
+}
+function mentionsImminentClassTime(noi_dung: string, nowMs: number): boolean {
+  const match = noi_dung.match(/(?:ca\s*học|ca|lúc|giờ\s*học|bắt\s*đầu\s*(?:lúc)?)\s*(\d{1,2})\s*(?::|h|giờ)\s*(\d{2})?/i);
+  if (!match) return false;
+  const hour = Number(match[1]);
+  const minute = match[2] ? Number(match[2]) : 0;
+  if (hour > 23 || minute > 59) return false;
+  const dateStr = inputDate(nowMs).slice(0, 10);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const targetMs = epoch(`${dateStr}T${pad(hour)}:${pad(minute)}`);
+  return Number.isFinite(targetMs) && targetMs >= nowMs && targetMs - nowMs <= 2 * 3600000;
+}
+export function isUrgent(noi_dung: string, eventTime?: string | number | null, nowMs?: number): boolean {
+  if (URGENT_KEYWORD_RE.test(noi_dung)) return true;
+  const refNow = nowMs ?? Date.now();
+  if (isWithinHours(eventTime, refNow, 2)) return true;
+  if (nowMs !== undefined && mentionsImminentClassTime(noi_dung, nowMs)) return true;
+  return false;
+}
+export function classifyUrgency(noi_dung: string, eventTime?: string | number | null, nowMs?: number): Urgency {
+  if (isUrgent(noi_dung, eventTime, nowMs)) return 'CRITICAL';
+  const refNow = nowMs ?? Date.now();
+  if (isWithinHours(eventTime, refNow, 24)) return 'HIGH';
+  return 'NORMAL';
+}
 function latestIso(a: string | null | undefined, b: string | null | undefined): string | null {
   const msA = a ? epoch(a) : NaN;
   const msB = b ? epoch(b) : NaN;
@@ -95,7 +125,7 @@ export function markNoticesRead(state: Store, ids: string[]): Store {
 }
 export function createStore(): Store {
   const enabled: Source[] = [...SOURCES];
-  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now() };
+  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), audioEnabled: true, notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now() };
 }
 export function loadStore(): Store {
   try {
@@ -103,7 +133,8 @@ export function loadStore(): Store {
     if (data?.version === 2 && Array.isArray(data.tasks) && Array.isArray(data.notices) && Array.isArray(data.suggestions) && Array.isArray(data.enabled) && Array.isArray(data.consumed)) {
       const enabled = SOURCES.filter(s => data.enabled.includes(s));
       const fallbackGranted = Boolean(data.onboarded && data.mode === 'custom');
-      return { ...data, enabled, sources: syncSources(enabled, data.notices, data.sources, fallbackGranted) };
+      const audioEnabled = typeof data.audioEnabled === 'boolean' ? data.audioEnabled : true;
+      return { ...data, enabled, audioEnabled, sources: syncSources(enabled, data.notices, data.sources, fallbackGranted) };
     }
   } catch { /* A fresh demo also works when storage is unavailable. */ }
   return createStore();
@@ -118,7 +149,7 @@ export function fixtures(base: number): Notice[] {
     { id: 'ehust-regular', nguoi_gui: '', loai: 'thong_bao_chung', khan: false, nguon: 'eHust', tieu_de: 'Lịch đăng ký học phần học kỳ tới', noi_dung: 'Sinh viên có thể xem kế hoạch đăng ký học phần học kỳ tới trên cổng đào tạo.', thoi_gian_nhan, da_doc: true },
   ];
 }
-export function urgentFixture(base: number): Notice { return {id: 'urgent-room', loai: 'thay_doi_lich', khan: true, nguon: 'Teams', nguoi_gui: 'Giảng viên Công nghệ Web', tieu_de: 'Công nghệ Web · Đổi phòng học', noi_dung: 'Lớp Công nghệ Web sắp bắt đầu, đổi phòng từ D3-301 sang D5-402. Giờ học giữ nguyên.', oldInfo: 'D3-301', newInfo: 'D5-402', thoi_gian_nhan: new Date(base).toISOString(), da_doc: false}; }
+export function urgentFixture(base: number): Notice { return {id: 'urgent-room', loai: 'thay_doi_lich', khan: true, urgency: 'CRITICAL', nguon: 'Teams', nguoi_gui: 'Giảng viên Công nghệ Web', tieu_de: 'Công nghệ Web · Đổi phòng học', noi_dung: 'Lớp Công nghệ Web sắp bắt đầu, đổi phòng từ D3-301 sang D5-402. Giờ học giữ nguyên.', oldInfo: 'D3-301', newInfo: 'D5-402', thoi_gian_nhan: new Date(base).toISOString(), da_doc: false}; }
 export function simulationFixture(kind: 'regular' | 'assignment' | 'urgent', base: number): Notice {
   const id = `simulation-${crypto.randomUUID()}`;
   const thoi_gian_nhan = new Date(base).toISOString();

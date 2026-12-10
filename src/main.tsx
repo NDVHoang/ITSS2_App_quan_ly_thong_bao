@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, Check, CheckCheck, ChevronRight, Circle, CircleCheck, Clock3, FastForward, BatteryFull, Signal, Wifi, LayoutDashboard, Link2, ListTodo, MapPin, MessageSquare, Pencil, RotateCcw, Settings2, ShieldCheck, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, Check, CheckCheck, ChevronRight, Circle, CircleCheck, Clock3, FastForward, BatteryFull, Signal, Wifi, LayoutDashboard, Link2, ListTodo, MapPin, MessageSquare, Pencil, RotateCcw, Settings2, ShieldCheck, Sparkles, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { SOURCES, STORAGE_KEY, createStore, epoch, fireReminders, formatDate, formatLastReceived, getSourceStates, grantSourcePermissions, inputDate, loadStore, markNoticesRead, receive, reminderKey, reminderTime, setEnabledSources, setNoticeRead, sortedTasks, startDemo, timeOnly, urgentFixture, simulationFixture } from './model';
 import type { Notice, Source, Store, Suggestion, Task } from './model';
@@ -12,6 +12,7 @@ import '@fontsource/be-vietnam-pro/800.css';
 import { SimulationControl, SourceStatusSummary } from './SimulationControl';
 import { classify, post, validSummary } from './api';
 import type { Summary } from './api';
+import { installAudioUnlockListeners, playUrgentAlert, unlockAudio } from './sound';
 import './style.css';
 import './app-frame.css';
 
@@ -33,6 +34,9 @@ function App() {
   const receivedIds = useRef(new Set(data.notices.map(n => n.id)));
   const wasOnboarded = useRef(data.onboarded);
   const [banners, setBanners] = useState<Notice[]>([]);
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const audioEnabledRef = useRef(data.audioEnabled);
+  audioEnabledRef.current = data.audioEnabled;
   const banner = banners[0];
   const visibleData = {...data, notices: data.notices.filter(n => !banners.some(b => b.id === n.id)), suggestions: data.suggestions.filter(s => !banners.some(b => b.id === s.thong_bao_goc_id))};
   const mainRef = useRef<HTMLElement>(null);
@@ -52,10 +56,20 @@ function App() {
     receivedIds.current = new Set(data.notices.map(n => n.id));
     wasOnboarded.current = data.onboarded;
   }, [data.notices, data.onboarded]);
+  useEffect(() => installAudioUnlockListeners(), []);
   useEffect(() => {
+    setAudioBlocked(false);
     if (!banner) return;
-    if (banner.khan && document.visibilityState === 'visible' && typeof navigator.vibrate === 'function') {
-      try { navigator.vibrate([200, 100, 200]); } catch { /* Restricted browsers still show the banner. */ }
+    const urgent = banner.khan || banner.urgency === 'CRITICAL';
+    if (urgent && document.visibilityState === 'visible') {
+      if (typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate([200, 100, 200]); } catch { /* Restricted browsers still show the banner. */ }
+      }
+      if (audioEnabledRef.current) {
+        void playUrgentAlert().then(status => {
+          if (status === 'blocked') setAudioBlocked(true);
+        });
+      }
     }
     const timer = setTimeout(() => setBanners(prev => prev.slice(1)), 5000);
     return () => clearTimeout(timer);
@@ -105,12 +119,30 @@ function App() {
     });
     setCustomOpen(false); go('/s02');
   };
+  const toggleAudio = () => {
+    const next = !data.audioEnabled;
+    if (next) void unlockAudio();
+    setData(prev => ({ ...prev, audioEnabled: next }));
+    setAudioBlocked(false);
+  };
+  const testAlertSound = () => {
+    void playUrgentAlert({ allowResume: true }).then(status => {
+      if (status === 'played') { setAudioBlocked(false); message('Đã phát âm thanh cảnh báo khẩn cấp.'); }
+      else if (status === 'blocked') { setAudioBlocked(true); message('Trình duyệt đang chặn tự phát âm thanh.'); }
+      else message('Trình duyệt không hỗ trợ âm thanh cảnh báo.');
+    });
+  };
+  const unmuteBannerAudio = () => {
+    void playUrgentAlert({ allowResume: true }).then(status => {
+      if (status === 'played') setAudioBlocked(false);
+    });
+  };
   const sourceStates = getSourceStates(data);
   const totalUnread = visibleData.notices.filter(n => !n.da_doc).length;
   const toggleRead = (id: string, da_doc: boolean) => setData(prev => setNoticeRead(prev, id, da_doc));
   const markAllRead = (ids: string[]) => setData(prev => markNoticesRead(prev, ids));
   let content: React.ReactNode;
-  if (screen === 's01') content = <Setup key={route} data={data} onSources={enabled => setData(prev => setEnabledSources(prev, enabled))} onGrantPermission={() => setData(prev => grantSourcePermissions(prev))} onFinish={finishSetup} onBack={() => go('/s02')}/>;
+  if (screen === 's01') content = <Setup key={route} data={data} onSources={enabled => setData(prev => setEnabledSources(prev, enabled))} onGrantPermission={() => setData(prev => grantSourcePermissions(prev))} onToggleAudio={toggleAudio} onTestAudio={testAlertSound} onFinish={finishSetup} onBack={() => go('/s02')}/>;
   else if (screen === 's03') {
     const edit = route.split('/')[2] === 'edit'; const id = route.split('/')[3];
     const item = (edit ? data.tasks : data.suggestions).find(t => t.id === id);
@@ -143,8 +175,8 @@ function App() {
     <div className={`phone-frame screen-${screen}`}>
 
       <div className="device-status" aria-hidden="true"><strong>9:41</strong><span className="device-camera"/><div><Signal size={14}/><Wifi size={14}/><BatteryFull size={18}/></div></div>
-      <div className="app-shell"><header className="topbar"><a href={data.onboarded ? '#/s02' : '#/s01'} className="mobile-brand"><span><BookOpen size={21}/></span>nhịp học.</a><span className="demo-label"><span/>Dữ liệu mô phỏng</span></header>
-      {banner && <div key={banner.id} className={`phone-banner ${banner.khan ? 'banner-urgent' : ''}`} role={banner.khan ? 'alert' : 'status'} aria-label="Thông báo hệ thống mô phỏng"><div className="banner-source"><SourceIcon nguon={banner.nguon}/><span>{banner.nguon}</span>{banner.khan && <TriangleAlert size={17}/>}<small>bây giờ</small></div><strong>{banner.nguoi_gui || `Thông báo từ ${banner.nguon}`}</strong><b>{banner.tieu_de}</b><p>{banner.noi_dung}</p></div>}
+      <div className="app-shell"><header className="topbar"><a href={data.onboarded ? '#/s02' : '#/s01'} className="mobile-brand"><span><BookOpen size={21}/></span>nhịp học.</a><span className="demo-label"><span/>Dữ liệu mô phỏng</span><button type="button" className={`audio-toggle-btn ${data.audioEnabled ? 'on' : 'off'}`} aria-label={data.audioEnabled ? 'Tắt âm thanh cảnh báo' : 'Bật âm thanh cảnh báo'} aria-pressed={data.audioEnabled} title={data.audioEnabled ? 'Âm thanh cảnh báo: Đang bật' : 'Âm thanh cảnh báo: Đang tắt'} onClick={toggleAudio}>{data.audioEnabled ? <Volume2 size={16}/> : <VolumeX size={16}/>}</button></header>
+      {banner && (() => { const bannerUrgent = banner.khan || banner.urgency === 'CRITICAL'; return <div key={banner.id} className={`phone-banner ${bannerUrgent ? 'banner-urgent' : ''} ${audioBlocked ? 'audio-blocked' : ''}`} role={bannerUrgent ? 'alert' : 'status'} aria-label="Thông báo hệ thống mô phỏng"><div className="banner-source"><SourceIcon nguon={banner.nguon}/><span>{banner.nguon}</span>{bannerUrgent && <><TriangleAlert size={16} className="banner-alert-icon"/><span className="banner-urgent-tag">KHẨN</span></>}{bannerUrgent && audioBlocked && <span className="banner-audio-fallback"><BellRing size={13} className="bell-blink" aria-hidden="true"/><button type="button" className="banner-unmute-btn" onClick={unmuteBannerAudio}>Bật tiếng</button></span>}<small>bây giờ</small></div><strong>{banner.nguoi_gui || `Thông báo từ ${banner.nguon}`}</strong><b>{banner.tieu_de}</b><p>{banner.noi_dung}</p></div>; })()}
       <div className="app-scroll" ref={scrollRef}><main tabIndex={-1} ref={mainRef}>
         {storageError && <p className="inline-error" role="alert">Trình duyệt không cho lưu dữ liệu. Dữ liệu hiện tại chỉ giữ đến khi tải lại trang.</p>}{content}
         {interview && <section className="interview-panel" aria-label="Chế độ phỏng vấn"><div><strong>Chế độ phỏng vấn</strong><small>Đồng hồ mô phỏng: {formatDate(Date.now()+data.clockOffset)}</small></div><button className="button secondary" onClick={warp}><FastForward size={16}/>Tua đến giờ nhắc</button><button className="button secondary" onClick={reset}><RotateCcw size={16}/>Đặt lại demo</button></section>}
@@ -158,12 +190,12 @@ function App() {
   </div>;
 
 }
-function Setup({data,onSources,onGrantPermission,onFinish,onBack}: {data: Store; onSources:(enabled:Source[])=>void; onGrantPermission:()=>void; onFinish: (mode: Store['mode'], enabled: Source[])=>void; onBack:()=>void}) {
+function Setup({data,onSources,onGrantPermission,onToggleAudio,onTestAudio,onFinish,onBack}: {data: Store; onSources:(enabled:Source[])=>void; onGrantPermission:()=>void; onToggleAudio:()=>void; onTestAudio:()=>void; onFinish: (mode: Store['mode'], enabled: Source[])=>void; onBack:()=>void}) {
   const sources = getSourceStates(data);
   const selected = data.enabled;
   const granted = selected.length > 0 && selected.every(id => data.sources[id].hasPermission);
   const descriptions: Record<Source,string> = {Teams:'Lớp học, bài tập và thay đổi lịch học',Gmail:'Email từ giảng viên và nhà trường',Zalo:'Thông báo trong nhóm lớp',eHust:'Thông tin từ cổng đào tạo'};
-  return <div className="narrow setup"><div className="eyebrow">S01 · BẮT ĐẦU TỪ ĐÂY</div><h1>Đón thông báo.<br/><span>Chủ động việc học.</span></h1><p className="page-intro">Chọn nơi bạn thường nhận thông tin. Nhịp học sẽ giúp bạn nhận ra điều quan trọng và lưu lại việc cần làm.</p><section className="panel setup-panel"><div className="section-title"><div><Link2 size={20}/><h2>Nguồn thông báo của bạn</h2></div><span className="muted">{selected.length}/4 đã chọn</span></div><div className="source-options">{sources.map(source => <label className={`source-option ${source.isEnabled ? 'selected' : 'disabled'}`} key={source.id}><SourceIcon nguon={source.id}/><span className="source-info"><span className="source-head"><strong>{source.name}</strong><span className={`source-perm ${source.hasPermission ? 'granted' : ''}`}>{source.hasPermission ? 'Đã cấp quyền' : 'Chưa cấp quyền'}</span><span className={`source-unread ${source.unreadCount > 0 ? 'has-unread' : ''}`}>{source.unreadCount} chưa đọc</span></span><small className="source-desc">{descriptions[source.id]}</small><span className="source-meta"><Clock3 size={11} aria-hidden="true"/><span>{source.lastReceivedAt ? `Gần nhất: ${formatLastReceived(source.lastReceivedAt)}` : 'Chưa có thông báo'}</span></span></span><input type="checkbox" className="source-toggle" checked={source.isEnabled} onChange={() => onSources(source.isEnabled ? selected.filter(s=>s!==source.id) : [...selected,source.id])}/></label>)}</div><div className="privacy-note"><ShieldCheck size={21}/><p><strong>Bạn đang dùng bản mô phỏng</strong><br/>Không đăng nhập, không đọc tài khoản thật. Quyền và thông báo đều được giả lập ngay trên trình duyệt.</p></div><button className={`button permission ${granted ? 'granted' : ''}`} onClick={onGrantPermission}>{granted ? <CheckCheck size={18}/> : <ShieldCheck size={18}/>}Cấp quyền mô phỏng{granted && <span>Đã cấp</span>}</button>{selected.length === 0 && <p className="source-empty-warning" role="alert"><TriangleAlert size={15} aria-hidden="true"/><span>Bạn đã tắt hết cả 4 nguồn. Hãy bật tối thiểu 1 nguồn để nhận thông báo mới.</span></p>}<div className="setup-actions"><button className="button primary" onClick={() => onFinish('custom',selected)}>Tiếp tục<ArrowRight size={18}/></button><button className="button text" onClick={() => onFinish('demo',[...SOURCES])}>Để sau</button></div>{data.onboarded && <button className="back-link" onClick={onBack}><ArrowLeft size={16}/>Quay lại trang chủ</button>}</section><p className="under-note"><ShieldCheck size={14}/>Cấu hình được lưu riêng trên trình duyệt này.</p></div>;
+  return <div className="narrow setup"><div className="eyebrow">S01 · BẮT ĐẦU TỪ ĐÂY</div><h1>Đón thông báo.<br/><span>Chủ động việc học.</span></h1><p className="page-intro">Chọn nơi bạn thường nhận thông tin. Nhịp học sẽ giúp bạn nhận ra điều quan trọng và lưu lại việc cần làm.</p><section className="panel setup-panel"><div className="section-title"><div><Link2 size={20}/><h2>Nguồn thông báo của bạn</h2></div><span className="muted">{selected.length}/4 đã chọn</span></div><div className="source-options">{sources.map(source => <label className={`source-option ${source.isEnabled ? 'selected' : 'disabled'}`} key={source.id}><SourceIcon nguon={source.id}/><span className="source-info"><span className="source-head"><strong>{source.name}</strong><span className={`source-perm ${source.hasPermission ? 'granted' : ''}`}>{source.hasPermission ? 'Đã cấp quyền' : 'Chưa cấp quyền'}</span><span className={`source-unread ${source.unreadCount > 0 ? 'has-unread' : ''}`}>{source.unreadCount} chưa đọc</span></span><small className="source-desc">{descriptions[source.id]}</small><span className="source-meta"><Clock3 size={11} aria-hidden="true"/><span>{source.lastReceivedAt ? `Gần nhất: ${formatLastReceived(source.lastReceivedAt)}` : 'Chưa có thông báo'}</span></span></span><input type="checkbox" className="source-toggle" checked={source.isEnabled} onChange={() => onSources(source.isEnabled ? selected.filter(s=>s!==source.id) : [...selected,source.id])}/></label>)}</div><div className="privacy-note"><ShieldCheck size={21}/><p><strong>Bạn đang dùng bản mô phỏng</strong><br/>Không đăng nhập, không đọc tài khoản thật. Quyền và thông báo đều được giả lập ngay trên trình duyệt.</p></div><div className="audio-setting-row"><button type="button" className={`audio-pill-toggle ${data.audioEnabled ? 'on' : 'off'}`} aria-pressed={data.audioEnabled} onClick={onToggleAudio}>{data.audioEnabled ? <Volume2 size={14}/> : <VolumeX size={14}/>}<span>Âm báo khẩn: <strong>{data.audioEnabled ? 'Bật' : 'Tắt'}</strong></span></button><button type="button" className="button secondary audio-test-btn" onClick={onTestAudio}><BellRing size={13}/>Nghe thử âm báo</button></div><button className={`button permission ${granted ? 'granted' : ''}`} onClick={onGrantPermission}>{granted ? <CheckCheck size={18}/> : <ShieldCheck size={18}/>}Cấp quyền mô phỏng{granted && <span>Đã cấp</span>}</button>{selected.length === 0 && <p className="source-empty-warning" role="alert"><TriangleAlert size={15} aria-hidden="true"/><span>Bạn đã tắt hết cả 4 nguồn. Hãy bật tối thiểu 1 nguồn để nhận thông báo mới.</span></p>}<div className="setup-actions"><button className="button primary" onClick={() => onFinish('custom',selected)}>Tiếp tục<ArrowRight size={18}/></button><button className="button text" onClick={() => onFinish('demo',[...SOURCES])}>Để sau</button></div>{data.onboarded && <button className="back-link" onClick={onBack}><ArrowLeft size={16}/>Quay lại trang chủ</button>}</section><p className="under-note"><ShieldCheck size={14}/>Cấu hình được lưu riêng trên trình duyệt này.</p></div>;
 }
 function Home({data,onSuggestion,onTask,onComplete,onToggleRead,onMarkAllRead,onOpenAll}: {data: Store; onSuggestion:(id:string)=>void; onTask:(id:string)=>void; onComplete:(id:string)=>void; onToggleRead:(id:string,da_doc:boolean)=>void; onMarkAllRead:(ids:string[])=>void; onOpenAll:(id?:string)=>void}) {
   const suggestionsRef = useRef<HTMLDetailsElement>(null);

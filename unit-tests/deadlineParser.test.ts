@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseDeadline } from '../src/deadlineParser';
+import { classifyUrgency, isUrgent } from '../src/model';
 import type { Source } from '../src/model';
 
 // Fixed reference: Tuesday, 2026-11-17 10:00:00+07:00 (Asia/Ho_Chi_Minh)
@@ -275,5 +276,31 @@ describe('deadlineParser (Frontend-only, 20 Vietnamese student notices)', () => 
     }
     expect(all).toHaveLength(20);
     expect(passed / all.length).toBeGreaterThan(0.9);
+  });
+});
+
+describe('urgent detection (Task 2)', () => {
+  it('detects expanded urgent keywords as CRITICAL', () => {
+    for (const text of [
+      'Đổi phòng từ D3-301 sang D5-402',
+      'Thông báo đổi lớp sang phòng B1-201',
+      'Đổi giờ học từ 7h sang 9h',
+      'Hủy học sáng nay do giảng viên bận',
+      'Hủy buổi học chiều thứ 4',
+      'Nghỉ học đột xuất môn Giải tích',
+      'Thi đột xuất 15 phút đầu giờ',
+    ]) {
+      expect(isUrgent(text)).toBe(true);
+      expect(classifyUrgency(text)).toBe('CRITICAL');
+    }
+  });
+
+  it('detects imminent class notice at 13:40 for 14:00 class (< 2 hours) as CRITICAL', () => {
+    const at1340 = Date.parse('2026-12-10T13:40:00+07:00');
+    const class1400 = '2026-12-10T14:00:00+07:00';
+    expect(isUrgent('Lớp Công nghệ Web ca học 14:00 đổi phòng sang D5-402', class1400, at1340)).toBe(true);
+    expect(isUrgent('Nhắc lịch ca học 14:00 hôm nay tại D5-402', null, at1340)).toBe(true);
+    expect(classifyUrgency('Nhắc lịch ca học 14:00 hôm nay tại D5-402', null, at1340)).toBe('CRITICAL');
+    expect(classifyUrgency('Tài liệu ôn tập tuần này', null, at1340)).toBe('NORMAL');
   });
 });

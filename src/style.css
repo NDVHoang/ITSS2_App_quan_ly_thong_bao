@@ -208,3 +208,22 @@ footer>span:last-child{text-align:right}
 .expanded-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mark-unread-btn{min-height:38px;padding:6px 10px;font-size:11px;color:#4f6357;text-decoration:underline}
 .foot-unread-badge{margin-left:auto;background:#fff1e6;color:#b25a1a;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px}
+
+/* Task 2: Urgent banner upgrade, autoplay fallback & audio controls */
+.audio-toggle-btn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px solid #dce5dd;background:#f1f6f1;color:var(--green);flex-shrink:0;transition:background .15s,color .15s,border-color .15s}
+.audio-toggle-btn:hover{background:#e3efe6}
+.audio-toggle-btn.off{background:#f3f4f3;border-color:#d8deda;color:#7a8780}
+.audio-setting-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 8px;padding:6px 8px;border-radius:8px;background:#f4f8f3;border:1px solid #dce6da}
+.audio-pill-toggle{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:4px 6px;border-radius:6px;font-size:10.5px;color:#234436;min-height:28px}
+.audio-pill-toggle.off{color:#6a7870}
+.audio-pill-toggle strong{font-weight:700}
+.audio-test-btn{min-height:28px;padding:4px 9px;font-size:10px;white-space:nowrap}
+.app-shell .phone-banner.banner-urgent{background:linear-gradient(135deg,#8f1826 0%,#c93722 100%);border:1px solid #ff9b7d80;border-left:5px solid #ffd166;box-shadow:0 10px 28px rgba(178,34,42,.42);color:#fff8f6}
+.app-shell .phone-banner.banner-urgent.audio-blocked{pointer-events:auto}
+.banner-alert-icon{color:#ffd166;flex-shrink:0}
+.banner-urgent-tag{background:#ffd166;color:#631117;font-size:9px;font-weight:800;letter-spacing:.6px;padding:2px 6px;border-radius:4px;line-height:1.2}
+.banner-audio-fallback{display:inline-flex;align-items:center;gap:5px;margin-left:4px;pointer-events:auto}
+.bell-blink{color:#ffd166;animation:bell-blink 1s infinite ease-in-out}
+@keyframes bell-blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.15)}}
+.banner-unmute-btn{border:1px solid #ffffff85;background:#ffffff24;color:#fff;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px;min-height:22px;cursor:pointer}
+.banner-unmute-btn:hover{background:#ffffff3d}
