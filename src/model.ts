@@ -76,9 +76,22 @@ export function grantSourcePermissions(state: Store): Store {
   }
   return { ...state, sources: syncSources(state.enabled, state.notices, updated) };
 }
-export function markNoticeRead(state: Store, id: string): Store {
-  const notices = state.notices.map(n => n.id === id ? { ...n, da_doc: true } : n);
+export function setNoticeRead(state: Store, id: string, da_doc: boolean): Store {
+  const notices = state.notices.map(n => n.id === id ? { ...n, da_doc } : n);
   return { ...state, notices, sources: syncSources(state.enabled, notices, state.sources) };
+}
+export function markNoticeRead(state: Store, id: string): Store {
+  return setNoticeRead(state, id, true);
+}
+export function markNoticesRead(state: Store, ids: string[]): Store {
+  if (!ids.length) return state;
+  const target = new Set(ids);
+  let changed = false;
+  const notices = state.notices.map(n => {
+    if (target.has(n.id) && !n.da_doc) { changed = true; return { ...n, da_doc: true }; }
+    return n;
+  });
+  return changed ? { ...state, notices, sources: syncSources(state.enabled, notices, state.sources) } : state;
 }
 export function createStore(): Store {
   const enabled: Source[] = [...SOURCES];
