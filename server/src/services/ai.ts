@@ -25,7 +25,7 @@ export async function askAI<T>(config: Config, schema: z.ZodType<T>, system: str
     const result = await generateObject({model:provider(true),schema,system,prompt,abortSignal,maxRetries:0});
     return schema.parse(result.object);
   } catch (error) {
-    if (!unsupported(error)) throw new Error('AI không trả kết quả hợp lệ.');
+    if (!unsupported(error)) throw new Error('AI không trả kết quả hợp lệ.', {cause:error});
   }
   const jsonSystem = `${system}\nChỉ trả một đối tượng JSON đúng schema sau, gồm các mô tả hướng dẫn tiếng Việt:\n${JSON.stringify(z.toJSONSchema(schema, {unrepresentable:'any'}))}`;
   for (let attempt = 0; attempt < 2; attempt++) {
