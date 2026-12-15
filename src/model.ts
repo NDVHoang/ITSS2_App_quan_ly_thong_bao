@@ -3,8 +3,9 @@ export type Source = typeof SOURCES[number];
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
-export type Notice = ThongBao & { urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
-export type Suggestion = LichHen & { mon_hoc: string; requirements: string; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number };
+export type Priority = 'high' | 'medium' | 'low';
+export type Notice = ThongBao & { urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; priority?: Priority; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
+export type Suggestion = LichHen & { mon_hoc: string; requirements: string; priority?: Priority; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number };
 export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string };
 export type SourceState = {
   id: Source;
@@ -144,7 +145,7 @@ export function fixtures(base: number): Notice[] {
   const thoi_gian_nhan = new Date(base).toISOString();
   return [
     { id: 'web-assignment', nguoi_gui: '', loai: 'lich', khan: false, nguon: 'Teams', tieu_de: 'Bài tập 03 · Thiết kế giao diện web', noi_dung: `Môn Công nghệ Web: Thiết kế giao diện trang đăng nhập responsive bằng HTML/CSS. Nộp mã nguồn và ảnh chụp trên Teams trước ${formatDate(thoi_gian)}.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Thiết kế giao diện trang đăng nhập', mon_hoc: 'Công nghệ Web', requirements: 'Thiết kế giao diện responsive bằng HTML/CSS. Nộp mã nguồn và ảnh chụp kết quả trên Teams.', thoi_gian} },
-    { id: 'unclear-assignment', nguoi_gui: '', loai: 'lich', khan: false, nguon: 'Gmail', tieu_de: 'Chuẩn bị bài đọc cho buổi tới', noi_dung: 'Môn Tiếng Nhật: Đọc bài 12, ghi lại 10 từ mới và nộp trước buổi học sau.', thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Đọc bài 12 và ghi lại 10 từ mới', mon_hoc: 'Tiếng Nhật', requirements: 'Đọc bài 12 và ghi lại 10 từ mới. Thông báo gốc ghi: “nộp trước buổi học sau”. Hãy xác nhận hạn nộp.', thoi_gian: ''} },
+    { id: 'unclear-assignment', nguoi_gui: '', loai: 'lich', khan: false, nguon: 'Gmail', tieu_de: 'Chuẩn bị bài đọc cho buổi tới', noi_dung: 'Môn Tiếng Nhật: Đọc bài 12, ghi lại 10 từ mới và nộp trước buổi học sau.', thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Đọc bài 12 và ghi lại 10 từ mới', mon_hoc: 'Tiếng Nhật', requirements: 'Đọc bài 12 và ghi lại 10 từ mới. Thông báo gốc ghi: “nộp trước buổi học sau”. Hãy xác nhận hạn nộp.', thoi_gian: '', priority: 'medium', isAmbiguous: true, rawDeadlineText: 'nộp trước buổi học sau'} },
     { id: 'zalo-regular', nguoi_gui: '', loai: 'thong_bao_chung', khan: false, nguon: 'Zalo', tieu_de: 'Tài liệu ôn tập đã có trong nhóm', noi_dung: 'Nhóm lớp đã chia sẻ slide ôn tập tuần này. Mọi người xem trong mục Tệp khi thuận tiện nhé.', thoi_gian_nhan, da_doc: false },
     { id: 'ehust-regular', nguoi_gui: '', loai: 'thong_bao_chung', khan: false, nguon: 'eHust', tieu_de: 'Lịch đăng ký học phần học kỳ tới', noi_dung: 'Sinh viên có thể xem kế hoạch đăng ký học phần học kỳ tới trên cổng đào tạo.', thoi_gian_nhan, da_doc: true },
   ];
