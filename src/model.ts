@@ -2,6 +2,7 @@ export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust'] as const;
 export type Source = typeof SOURCES[number];
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
+import { detectDeadlineConflict } from './conflict';
 export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
 export type Priority = 'high' | 'medium' | 'low';
 export type Notice = ThongBao & { urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; priority?: Priority; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
@@ -15,7 +16,31 @@ export type SourceState = {
   lastReceivedAt: string | null;
   unreadCount: number;
 };
-export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; audioEnabled: boolean; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
+export type DeadlineConflict = {
+  id: string;
+  taskId: string;
+  targetKind: 'task' | 'suggestion';
+  taskTitle: string;
+  mon_hoc: string;
+  oldDeadline: string;
+  oldSource: Source;
+  oldNoticeId: string;
+  oldReceivedAt: string;
+  oldSnippet: string;
+  newDeadline: string;
+  newSource: Source;
+  newNoticeId: string;
+  newReceivedAt: string;
+  newSnippet: string;
+  detectedAt: string;
+  status: 'pending' | 'kept_old' | 'used_new' | 'custom';
+};
+export type ResolvedConflict = DeadlineConflict & {
+  status: 'kept_old' | 'used_new' | 'custom';
+  chosenDeadline: string;
+  resolvedAt: string;
+};
+export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; audioEnabled: boolean; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; pendingConflicts: DeadlineConflict[]; conflictHistory: ResolvedConflict[]; clockOffset: number; createdAt: number };
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
 export const epoch = (value: string) => Date.parse(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + ':00+07:00');
 export function inputDate(ms: number) { return new Date(ms + 7 * 3600000).toISOString().slice(0, 16); }
@@ -126,7 +151,7 @@ export function markNoticesRead(state: Store, ids: string[]): Store {
 }
 export function createStore(): Store {
   const enabled: Source[] = [...SOURCES];
-  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), audioEnabled: true, notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now() };
+  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), audioEnabled: true, notices: [], suggestions: [], tasks: [], consumed: [], pendingConflicts: [], conflictHistory: [], clockOffset: 0, createdAt: Date.now() };
 }
 export function loadStore(): Store {
   try {
@@ -135,7 +160,9 @@ export function loadStore(): Store {
       const enabled = SOURCES.filter(s => data.enabled.includes(s));
       const fallbackGranted = Boolean(data.onboarded && data.mode === 'custom');
       const audioEnabled = typeof data.audioEnabled === 'boolean' ? data.audioEnabled : true;
-      return { ...data, enabled, audioEnabled, sources: syncSources(enabled, data.notices, data.sources, fallbackGranted) };
+      const pendingConflicts = Array.isArray(data.pendingConflicts) ? data.pendingConflicts : [];
+      const conflictHistory = Array.isArray(data.conflictHistory) ? data.conflictHistory : [];
+      return { ...data, enabled, audioEnabled, pendingConflicts, conflictHistory, sources: syncSources(enabled, data.notices, data.sources, fallbackGranted) };
     }
   } catch { /* A fresh demo also works when storage is unavailable. */ }
   return createStore();
@@ -165,12 +192,107 @@ export function simulationFixture(kind: 'regular' | 'assignment' | 'urgent', bas
   }
   return {id, loai: 'thong_bao_chung', khan: false, nguon: 'Teams', nguoi_gui, tieu_de: `Tài liệu thực hành mới · ${stamp}`, noi_dung: `Đã chia sẻ hướng dẫn kiểm tra biểu mẫu trong mục Tệp. Lượt mô phỏng ${stamp}.`, thoi_gian_nhan, da_doc: false};
 }
+export function conflictFixture(base: number): Notice {
+  const id = `conflict-${crypto.randomUUID()}`;
+  const thoi_gian_nhan = new Date(base).toISOString();
+  const newDue = new Date(epoch(inputDate(base + 4 * 86400000).slice(0, 10) + 'T18:00')).toISOString();
+  return {
+    id,
+    loai: 'lich',
+    khan: false,
+    urgency: 'HIGH',
+    nguon: 'Zalo',
+    nguoi_gui: 'Lớp trưởng Công nghệ Web',
+    tieu_de: 'Bài tập 03 · Thiết kế giao diện web (Cập nhật hạn)',
+    noi_dung: `Môn Công nghệ Web: Thầy vừa nhắn đổi hạn nộp Bài tập 03 thiết kế giao diện web sang ${formatDate(newDue)} nhé mọi người.`,
+    thoi_gian_nhan,
+    da_doc: false,
+    assignment: {
+      tieu_de: 'Thiết kế giao diện trang đăng nhập',
+      mon_hoc: 'Công nghệ Web',
+      requirements: `Cập nhật từ Zalo: Hạn nộp Bài tập 03 đổi sang ${formatDate(newDue)}.`,
+      thoi_gian: newDue,
+      nhan: 'bai_tap',
+    },
+  };
+}
 export function receive(state: Store, notices: Notice[]): Store {
   const incoming = notices.filter(n => state.enabled.includes(n.nguon) && !state.notices.some(x => x.id === n.id));
   if (!incoming.length) return state;
-  const suggestions = incoming.filter(n => n.assignment && !state.consumed.includes(n.id)).map(n => ({id: `suggestion-${n.id}`, thong_bao_goc_id: n.id, ...n.assignment!, nhac_truoc_gio: 1 as const, trang_thai: 'cho_xac_nhan' as const}));
-  const nextNotices = [...incoming, ...state.notices];
-  return {...state, notices: nextNotices, suggestions: [...state.suggestions, ...suggestions], sources: syncSources(state.enabled, nextNotices, state.sources)};
+  let nextNotices = [...state.notices];
+  let nextSuggestions = [...state.suggestions];
+  let nextConsumed = [...state.consumed];
+  let nextConflicts = [...state.pendingConflicts];
+  for (const n of incoming) {
+    const snapshot: Store = { ...state, notices: nextNotices, suggestions: nextSuggestions, consumed: nextConsumed, pendingConflicts: nextConflicts };
+    const detected = detectDeadlineConflict(snapshot, n, Date.parse(n.thoi_gian_nhan) || Date.now());
+    nextNotices = [n, ...nextNotices];
+    if (detected.hasConflict && detected.conflict) {
+      nextConflicts = [detected.conflict, ...nextConflicts];
+      if (!nextConsumed.includes(n.id)) nextConsumed = [...nextConsumed, n.id];
+    } else if (n.assignment && !nextConsumed.includes(n.id)) {
+      nextSuggestions = [...nextSuggestions, { id: `suggestion-${n.id}`, thong_bao_goc_id: n.id, ...n.assignment, nhac_truoc_gio: 1 as const, trang_thai: 'cho_xac_nhan' as const }];
+    }
+  }
+  return {
+    ...state,
+    notices: nextNotices,
+    suggestions: nextSuggestions,
+    consumed: nextConsumed,
+    pendingConflicts: nextConflicts,
+    sources: syncSources(state.enabled, nextNotices, state.sources),
+  };
+}
+export function resolveConflict(
+  state: Store,
+  conflictId: string,
+  resolution: { mode: 'kept_old' | 'used_new' | 'custom'; customDeadline?: string },
+  nowMs: number = Date.now(),
+): Store {
+  const conflict = state.pendingConflicts.find(c => c.id === conflictId);
+  if (!conflict) return state;
+  const chosenDeadline =
+    resolution.mode === 'kept_old'
+      ? conflict.oldDeadline
+      : resolution.mode === 'used_new'
+        ? conflict.newDeadline
+        : resolution.customDeadline || conflict.oldDeadline;
+  const resolvedAt = new Date(nowMs).toISOString();
+  const record: ResolvedConflict = {
+    ...conflict,
+    status: resolution.mode,
+    chosenDeadline,
+    resolvedAt,
+  };
+  const changeEntry = {
+    thong_bao_id: conflict.newNoticeId,
+    truong: 'thoi_gian',
+    gia_tri_cu: conflict.oldDeadline,
+    gia_tri_moi: chosenDeadline,
+    luc: resolvedAt,
+  };
+  const shouldUpdate = resolution.mode === 'used_new' || resolution.mode === 'custom';
+  const tasks = shouldUpdate
+    ? state.tasks.map(t =>
+        t.id === conflict.taskId
+          ? { ...t, thoi_gian: chosenDeadline, notifiedFor: undefined, reminderReceivedAt: undefined, thay_doi: [...(t.thay_doi || []), changeEntry] }
+          : t,
+      )
+    : state.tasks;
+  const suggestions = shouldUpdate
+    ? state.suggestions.map(s =>
+        s.id === conflict.taskId
+          ? { ...s, thoi_gian: chosenDeadline, thay_doi: [...(s.thay_doi || []), changeEntry] }
+          : s,
+      )
+    : state.suggestions;
+  return {
+    ...state,
+    tasks,
+    suggestions,
+    pendingConflicts: state.pendingConflicts.filter(c => c.id !== conflictId),
+    conflictHistory: [record, ...state.conflictHistory],
+  };
 }
 export function startDemo(state: Store, mode: Store['mode'], enabled: Source[]): Store {
   const validEnabled = SOURCES.filter(s => enabled.includes(s));

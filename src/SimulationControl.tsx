@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Grid2X2, ListTodo, RotateCcw, TriangleAlert, X } from 'lucide-react';
+import { Bell, GitCompareArrows, Grid2X2, ListTodo, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import { formatLastReceived } from './model';
 import type { SourceState } from './model';
 
@@ -9,6 +9,7 @@ interface SimulationControlProps {
   sourcesEnabled: boolean;
   sources: SourceState[];
   onSimulate: (kind: 'regular' | 'assignment' | 'urgent') => void;
+  onSimulateConflict: () => void;
   onReset: () => void;
   onCustom: () => void;
 }
@@ -30,7 +31,7 @@ export function SourceStatusSummary({sources}: {sources: SourceState[]}) {
   );
 }
 
-export function SimulationControl({onboarded, teamsEnabled, sourcesEnabled, sources, onSimulate, onReset, onCustom}: SimulationControlProps) {
+export function SimulationControl({onboarded, teamsEnabled, sourcesEnabled, sources, onSimulate, onSimulateConflict, onReset, onCustom}: SimulationControlProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -55,6 +56,7 @@ export function SimulationControl({onboarded, teamsEnabled, sourcesEnabled, sour
           <button className="button secondary" disabled={!onboarded} onClick={() => run(() => onSimulate('regular'))}><Bell size={18}/>Gửi thông báo</button>
           <button className="button secondary destructive" disabled={!onboarded} onClick={() => run(() => onSimulate('urgent'))}><TriangleAlert size={18}/>Gửi thông báo khẩn cấp</button>
           <button className="button secondary" disabled={!onboarded} onClick={() => run(() => onSimulate('assignment'))}><ListTodo size={18}/>Gửi thông báo bài tập</button>
+          <button className="button secondary" disabled={!onboarded} onClick={() => run(onSimulateConflict)}><GitCompareArrows size={18}/>Gửi tin mâu thuẫn deadline</button>
           <button className="button text" onClick={() => run(onReset)}><RotateCcw size={18}/>Đặt lại demo</button>
         </div>
       </section>
