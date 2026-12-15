@@ -2,14 +2,16 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, Check, CheckCheck, ChevronRight, Circle, CircleCheck, Clock3, FastForward, BatteryFull, GitCompareArrows, Signal, Wifi, LayoutDashboard, Link2, ListTodo, MapPin, MessageSquare, Pencil, RotateCcw, Settings2, ShieldCheck, Sparkles, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { SOURCES, STORAGE_KEY, cacheNoticeSummary, conflictFixture, createStore, currentReminderStage, epoch, fireReminders, formatCountdown, formatDate, formatLastReceived, formatReminderLead, getSourceStates, grantSourcePermissions, hasSecondReminder, inputDate, loadStore, markNoticesRead, nextReminderTrigger, receive, reminderKey, reminderTime, resolveConflict, secondReminderTime, setEnabledSources, setNoticeRead, sortedTasks, startDemo, timeOnly, urgentFixture, simulationFixture } from './model';
-import type { DeadlineConflict, Notice, Priority, ReminderLeadHours, Source, Store, Suggestion, Task } from './model';
+import { SOURCES, cacheNoticeSummary, conflictFixture, createStore, currentReminderStage, epoch, fireReminders, formatCountdown, formatDate, formatLastReceived, formatReminderLead, getSourceStates, grantSourcePermissions, hasSecondReminder, inputDate, loadStore, markNoticesRead, nextReminderTrigger, receive, reminderKey, reminderTime, resolveConflict, secondReminderTime, setEnabledSources, setNoticeRead, sortedTasks, startDemo, timeOnly, urgentFixture, simulationFixture } from './model';
+import type { DeadlineConflict, Notice, Priority, ReminderLeadHours, ResolvedConflict, Source, Store, Suggestion, Task } from './model';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource/be-vietnam-pro/800.css';
 import { SimulationControl, SourceStatusSummary } from './SimulationControl';
+import { ConflictDiffViewer } from './components/ConflictDiffViewer';
+import { StorageService } from './storage';
 import { classify } from './api';
 import { summarizeBatchLocal, summarizeNoticeLocal } from './summarizer';
 import type { NoticeSummary, PeriodSummary } from './summarizer';
@@ -49,7 +51,21 @@ function App() {
   const message = (text: string) => setToast(text);
   useEffect(() => { const changed = () => { setRoute(location.hash.slice(1) || '/s02'); }; window.addEventListener('hashchange', changed); return () => window.removeEventListener('hashchange', changed); }, []);
   useEffect(() => { scrollRef.current?.scrollTo(0, 0); mainRef.current?.focus({preventScroll:true}); }, [route]);
-  useEffect(() => { try { if (resetPending.current && !data.onboarded) { resetPending.current = false; localStorage.removeItem(STORAGE_KEY); } else { resetPending.current = false; localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } setStorageError(false); } catch { setStorageError(true); } }, [data]);
+  useEffect(() => {
+    if (resetPending.current && !data.onboarded) {
+      resetPending.current = false;
+      setStorageError(!StorageService.remove());
+      return;
+    }
+    resetPending.current = false;
+    const result = StorageService.save(data, undefined, Date.now() + data.clockOffset);
+    if (result.pruned && result.prunedState) {
+      setData(result.prunedState);
+      setStorageError(false);
+      return;
+    }
+    setStorageError(!result.ok);
+  }, [data]);
   useLayoutEffect(() => {
     // Initial fixture loading is not a delivery; all later accepted notices use this queue.
     if (wasOnboarded.current) {
@@ -215,7 +231,7 @@ function App() {
     const item = (edit ? data.tasks : data.suggestions).find(t => t.id === id);
     const origNotice = item ? noticeFor(item.thong_bao_goc_id) : undefined;
     content = item ? <TaskForm key={route} item={item} notice={origNotice} cachedSummary={origNotice ? data.summaryCache[origNotice.id] : undefined} onCacheSummary={handleCacheSummary} edit={edit} now={Date.now()+data.clockOffset} onSave={draft => save(draft,edit)} onCancel={() => go(edit ? `/s04/${id}` : '/s02')} onDrop={() => { setData(prev => ({...prev,suggestions:prev.suggestions.filter(s => s.id !== id), consumed:[...new Set([...prev.consumed, item.thong_bao_goc_id])]})); go('/s02'); message('Đã bỏ đề xuất. Thông báo gốc vẫn được giữ.'); }}/> : <Missing go={() => go('/s02')}/>;
-  } else if (screen === 's04') { const task = data.tasks.find(t => t.id === route.split('/')[2]); const origNotice = task ? noticeFor(task.thong_bao_goc_id) : undefined; content = task ? <TaskDetail task={task} notice={origNotice} cachedSummary={origNotice ? data.summaryCache[origNotice.id] : undefined} onCacheSummary={handleCacheSummary} onBack={() => go('/s02')} onEdit={() => go(`/s03/edit/${task.id}`)} onComplete={() => complete(task.id)}/> : <Missing go={() => go('/s02')}/>; }
+  } else if (screen === 's04') { const task = data.tasks.find(t => t.id === route.split('/')[2]); const origNotice = task ? noticeFor(task.thong_bao_goc_id) : undefined; const history = task ? data.conflictHistory.filter(c => c.taskId === task.id || c.oldNoticeId === task.thong_bao_goc_id) : []; content = task ? <TaskDetail task={task} notice={origNotice} cachedSummary={origNotice ? data.summaryCache[origNotice.id] : undefined} conflictHistory={history} onCacheSummary={handleCacheSummary} onBack={() => go('/s02')} onEdit={() => go(`/s03/edit/${task.id}`)} onComplete={() => complete(task.id)}/> : <Missing go={() => go('/s02')}/>; }
   else if (screen === 'notifications') content = <NotificationFeed key={route} data={visibleData} initialOpen={route.split('/')[2] || null} onToggleRead={toggleRead} onMarkAllRead={markAllRead} onCacheSummary={handleCacheSummary} onOpenAll={() => go('/notifications')}/>;
   else content = <Home onOpenAll={id => go(id ? `/notifications/${id}` : '/notifications')} data={visibleData} onSuggestion={id => go(`/s03/new/${id}`)} onTask={id => go(`/s04/${id}`)} onComplete={complete} onToggleRead={toggleRead} onMarkAllRead={markAllRead} onCacheSummary={handleCacheSummary} onOpenConflict={id => setActiveConflictId(id)}/>;
   const activeConflict = data.pendingConflicts.find(c => c.id === activeConflictId) || null;
@@ -433,7 +449,7 @@ function TaskForm({item,notice,cachedSummary,onCacheSummary,edit,now,onSave,onCa
     </div></div>}
   </div>;
 }
-function TaskDetail({task,notice,cachedSummary,onCacheSummary,onBack,onEdit,onComplete}: {task:Task;notice?:Notice;cachedSummary?:NoticeSummary;onCacheSummary:(id:string,summary:NoticeSummary)=>void;onBack:()=>void;onEdit:()=>void;onComplete:()=>void}) { const priority: Priority = task.priority || 'medium'; return <div className="narrow detail-page"><button className="back-link" onClick={onBack}><ArrowLeft size={16}/>Về danh sách</button><div className="eyebrow">S04 · CHI TIẾT NHIỆM VỤ</div><div className="detail-title"><span className="course-label">{task.mon_hoc||'Chưa chọn môn học'}</span><h1>{task.tieu_de}</h1><div className="detail-pills"><span className={`status-pill ${task.completed?'done':''}`}>{task.completed?<CircleCheck size={15}/>:<Clock3 size={15}/>} {task.trang_thai==='da_huy'?'Đã hủy':task.completed?'Đã hoàn thành':'Chưa hoàn thành'}</span><span className={`priority-pill level-${priority}`}>Ưu tiên: {PRIORITY_LABELS[priority]}</span></div></div><SmartSummaryWidget notice={notice} cached={cachedSummary} onCache={onCacheSummary}/><section className="panel detail-card"><div className="detail-dates"><div><span><Clock3 size={17}/>Hạn nộp</span><strong>{formatDate(task.thoi_gian)}</strong></div><div><span><Bell size={17}/>Nhắc trước {formatReminderLead(task.nhac_truoc_gio)}</span><strong>{formatDate(reminderTime(task))}</strong>{task.repeatReminder&&<small className="repeat-detail-note">Nhắc lặp tối đa 2 lần · Lần 2 trước hạn 15 phút ({currentReminderStage(task)}/2)</small>}</div></div>{task.completed&&<p className="completed-note"><CheckCheck size={17}/>Nhiệm vụ đã hoàn thành và được loại khỏi lượt nhắc.</p>}<h2>Yêu cầu cần thực hiện</h2><p className="requirements-text">{task.requirements||'Chưa có yêu cầu bổ sung.'}{task.dia_diem && <span> · {task.dia_diem}</span>}{task.thay_doi?.map((c,i)=><span className="change-history" key={i}>{c.gia_tri_cu} → {c.gia_tri_moi}</span>)}</p><div className="detail-source"><span>Nguồn thông báo</span>{notice&&<Badge nguon={notice.nguon}/>}</div><div className="form-actions"><button disabled={task.trang_thai==='da_huy'} className={`button ${task.completed?'secondary':'primary'}`} onClick={onComplete}><CircleCheck size={18}/>{task.completed?'Đánh dấu chưa hoàn thành':'Đánh dấu hoàn thành'}</button><button className="button secondary" onClick={onEdit}><Pencil size={16}/>Chỉnh sửa</button></div></section><Original notice={notice}/><button className="button text list-return" onClick={onBack}><ArrowLeft size={16}/>Về danh sách</button></div>; }
+function TaskDetail({task,notice,cachedSummary,conflictHistory,onCacheSummary,onBack,onEdit,onComplete}: {task:Task;notice?:Notice;cachedSummary?:NoticeSummary;conflictHistory:ResolvedConflict[];onCacheSummary:(id:string,summary:NoticeSummary)=>void;onBack:()=>void;onEdit:()=>void;onComplete:()=>void}) { const priority: Priority = task.priority || 'medium'; return <div className="narrow detail-page"><button className="back-link" onClick={onBack}><ArrowLeft size={16}/>Về danh sách</button><div className="eyebrow">S04 · CHI TIẾT NHIỆM VỤ</div><div className="detail-title"><span className="course-label">{task.mon_hoc||'Chưa chọn môn học'}</span><h1>{task.tieu_de}</h1><div className="detail-pills"><span className={`status-pill ${task.completed?'done':''}`}>{task.completed?<CircleCheck size={15}/>:<Clock3 size={15}/>} {task.trang_thai==='da_huy'?'Đã hủy':task.completed?'Đã hoàn thành':'Chưa hoàn thành'}</span><span className={`priority-pill level-${priority}`}>Ưu tiên: {PRIORITY_LABELS[priority]}</span></div></div><SmartSummaryWidget notice={notice} cached={cachedSummary} onCache={onCacheSummary}/><section className="panel detail-card"><div className="detail-dates"><div><span><Clock3 size={17}/>Hạn nộp</span><strong>{formatDate(task.thoi_gian)}</strong></div><div><span><Bell size={17}/>Nhắc trước {formatReminderLead(task.nhac_truoc_gio)}</span><strong>{formatDate(reminderTime(task))}</strong>{task.repeatReminder&&<small className="repeat-detail-note">Nhắc lặp tối đa 2 lần · Lần 2 trước hạn 15 phút ({currentReminderStage(task)}/2)</small>}</div></div>{task.completed&&<p className="completed-note"><CheckCheck size={17}/>Nhiệm vụ đã hoàn thành và được loại khỏi lượt nhắc.</p>}<h2>Yêu cầu cần thực hiện</h2><p className="requirements-text">{task.requirements||'Chưa có yêu cầu bổ sung.'}{task.dia_diem && <span> · {task.dia_diem}</span>}{task.thay_doi?.map((c,i)=><span className="change-history" key={i}>{c.gia_tri_cu} → {c.gia_tri_moi}</span>)}</p><div className="detail-source"><span>Nguồn thông báo</span>{notice&&<Badge nguon={notice.nguon}/>}</div><div className="form-actions"><button disabled={task.trang_thai==='da_huy'} className={`button ${task.completed?'secondary':'primary'}`} onClick={onComplete}><CircleCheck size={18}/>{task.completed?'Đánh dấu chưa hoàn thành':'Đánh dấu hoàn thành'}</button><button className="button secondary" onClick={onEdit}><Pencil size={16}/>Chỉnh sửa</button></div></section>{conflictHistory.length > 0 && <section className="panel conflict-history-section" aria-label="Lịch sử đối chiếu mâu thuẫn"><div className="section-title"><div><GitCompareArrows size={18}/><h2>Lịch sử đối chiếu mâu thuẫn</h2><span className="count">{conflictHistory.length}</span></div></div>{conflictHistory.map(entry=><ConflictDiffViewer key={entry.id} oldDeadline={entry.oldDeadline} oldSource={entry.oldSource} oldReceivedAt={entry.oldReceivedAt} oldSnippet={entry.oldSnippet} newDeadline={entry.newDeadline} newSource={entry.newSource} newReceivedAt={entry.newReceivedAt} newSnippet={entry.newSnippet} chosenDeadline={entry.chosenDeadline} status={entry.status}/>)}</section>}<Original notice={notice}/><button className="button text list-return" onClick={onBack}><ArrowLeft size={16}/>Về danh sách</button></div>; }
 function CustomNotice({enabled,onSend,onClose}:{enabled:Source[];onSend:(fields:{nguon:Source;nguoi_gui:string;tieu_de:string;noi_dung:string})=>Promise<void>;onClose:()=>void}) {
   const [busy,setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -461,20 +477,17 @@ function ConflictModal({conflict,now,onResolve,onClose}: {conflict:DeadlineConfl
         </div>
         <button type="button" className="icon-button" aria-label="Đóng bảng đối chiếu mâu thuẫn" onClick={onClose}><X size={19}/></button>
       </div>
-      <div className="conflict-compare">
-        <div className="conflict-col old-col">
-          <span className="conflict-col-label">Hạn hiện tại</span>
-          <strong>{formatDate(conflict.oldDeadline)}</strong>
-          <div className="conflict-col-meta"><Badge nguon={conflict.oldSource}/><small>Nhận {formatDate(Date.parse(conflict.oldReceivedAt))}</small></div>
-          <p>{conflict.oldSnippet}</p>
-        </div>
-        <div className="conflict-col new-col">
-          <span className="conflict-col-label">Hạn mới phát hiện</span>
-          <strong>{formatDate(conflict.newDeadline)}</strong>
-          <div className="conflict-col-meta"><Badge nguon={conflict.newSource}/><small>Nhận {formatDate(Date.parse(conflict.newReceivedAt))}</small></div>
-          <p>{conflict.newSnippet}</p>
-        </div>
-      </div>
+      <ConflictDiffViewer
+        oldDeadline={conflict.oldDeadline}
+        oldSource={conflict.oldSource}
+        oldReceivedAt={conflict.oldReceivedAt}
+        oldSnippet={conflict.oldSnippet}
+        newDeadline={conflict.newDeadline}
+        newSource={conflict.newSource}
+        newReceivedAt={conflict.newReceivedAt}
+        newSnippet={conflict.newSnippet}
+        status={conflict.status}
+      />
       {customMode && <form className="conflict-custom-form" onSubmit={submitCustom}>
         <label htmlFor="conflict-custom-input">Chọn hạn nộp cuối cùng (UTC+7)</label>
         <input id="conflict-custom-input" type="datetime-local" value={customValue} onChange={e=>{setCustomValue(e.target.value);setCustomError('');}} aria-invalid={!!customError}/>

@@ -317,3 +317,26 @@ footer>span:last-child{text-align:right}
 .smart-summary-actions{list-style:none;margin:0;padding:0;display:grid;gap:5px}
 .smart-summary-actions li{display:flex;align-items:flex-start;gap:6px;font-size:10.5px;line-height:1.5;color:#355644;background:#fff;border:1px solid #dce9e0;border-radius:7px;padding:6px 8px}
 .smart-summary-actions li svg{color:var(--green);flex-shrink:0;margin-top:2px}
+
+/* Task 9: ConflictDiffViewer timeline, delta badge, yellow deadline mark & S04 history */
+.conflict-diff-viewer{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.diff-timeline{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:10px;border-radius:10px;background:#f4f7f3;border:1px solid #dce5dd}
+.diff-timeline.is-earlier{background:#fff5f6;border-color:#ecc2c8}
+.diff-node{display:flex;flex-direction:column;gap:3px;min-width:0}
+.diff-node.new-node{text-align:right;align-items:flex-end}
+.diff-node-dot{width:8px;height:8px;border-radius:50%;background:#6b8373}
+.diff-node.new-node .diff-node-dot{background:#d4821c}
+.diff-timeline.is-earlier .diff-node.new-node .diff-node-dot{background:#c63144}
+.diff-node-label{font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#627566}
+.diff-node strong{font-size:10.5px;font-weight:700;color:#203d32;line-height:1.35;overflow-wrap:anywhere}
+.diff-connector{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.diff-connector-line{width:100%;min-width:48px;height:2px;background:repeating-linear-gradient(90deg,#9db2a3 0 4px,transparent 4px 8px)}
+.diff-timeline.is-earlier .diff-connector-line{background:repeating-linear-gradient(90deg,#d97b87 0 4px,transparent 4px 8px)}
+.diff-delta-badge{display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border-radius:999px;font-size:9px;font-weight:750;white-space:nowrap}
+.diff-delta-badge.earlier{background:#fde2e6;color:#b42335;border:1px solid #eb9ea9}
+.diff-delta-badge.later{background:#e7f3ec;color:#1b6140;border:1px solid #a9d1b9}
+.diff-resolution-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:#eef6f0;border:1px solid #cde2d3;color:#1f583c;font-size:10.5px}
+.diff-quote-text{margin:0}
+.deadline-mark{background:#fef08a;color:#713f12;padding:0 3px;border-radius:3px;font-weight:700}
+.conflict-history-section{padding:18px;margin-bottom:22px}
+.conflict-history-section .conflict-diff-viewer:last-child{margin-bottom:0}

@@ -4,6 +4,8 @@ import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
 import { detectDeadlineConflict } from './conflict';
 import type { NoticeSummary } from './summarizer';
+import { StorageService } from './storage';
+export { STORAGE_KEY } from './storage';
 export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
 export type Priority = 'high' | 'medium' | 'low';
 export type ReminderLeadHours = 0.5 | 1 | 2 | 8 | 24;
@@ -43,7 +45,6 @@ export type ResolvedConflict = DeadlineConflict & {
   resolvedAt: string;
 };
 export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; audioEnabled: boolean; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; pendingConflicts: DeadlineConflict[]; conflictHistory: ResolvedConflict[]; summaryCache: Record<string, NoticeSummary>; clockOffset: number; createdAt: number };
-export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
 export const epoch = (value: string) => Date.parse(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + ':00+07:00');
 export function inputDate(ms: number) { return new Date(ms + 7 * 3600000).toISOString().slice(0, 16); }
 export function formatDate(value: string | number) { const ms = typeof value === 'number' ? value : epoch(value); return Number.isFinite(ms) ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms) : 'Chưa xác định'; }
@@ -201,19 +202,7 @@ export function createStore(): Store {
   return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), audioEnabled: true, notices: [], suggestions: [], tasks: [], consumed: [], pendingConflicts: [], conflictHistory: [], summaryCache: {}, clockOffset: 0, createdAt: Date.now() };
 }
 export function loadStore(): Store {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (data?.version === 2 && Array.isArray(data.tasks) && Array.isArray(data.notices) && Array.isArray(data.suggestions) && Array.isArray(data.enabled) && Array.isArray(data.consumed)) {
-      const enabled = SOURCES.filter(s => data.enabled.includes(s));
-      const fallbackGranted = Boolean(data.onboarded && data.mode === 'custom');
-      const audioEnabled = typeof data.audioEnabled === 'boolean' ? data.audioEnabled : true;
-      const pendingConflicts = Array.isArray(data.pendingConflicts) ? data.pendingConflicts : [];
-      const conflictHistory = Array.isArray(data.conflictHistory) ? data.conflictHistory : [];
-      const summaryCache = data.summaryCache && typeof data.summaryCache === 'object' ? data.summaryCache : {};
-      return { ...data, enabled, audioEnabled, pendingConflicts, conflictHistory, summaryCache, sources: syncSources(enabled, data.notices, data.sources, fallbackGranted) };
-    }
-  } catch { /* A fresh demo also works when storage is unavailable. */ }
-  return createStore();
+  return StorageService.load();
 }
 export function fixtures(base: number): Notice[] {
   const thoi_gian = new Date(epoch(inputDate(base + 2 * 86400000).slice(0, 10) + 'T23:59')).toISOString();
