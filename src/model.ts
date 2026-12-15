@@ -3,6 +3,7 @@ export type Source = typeof SOURCES[number];
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
 import { detectDeadlineConflict } from './conflict';
+import type { NoticeSummary } from './summarizer';
 export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
 export type Priority = 'high' | 'medium' | 'low';
 export type ReminderLeadHours = 0.5 | 1 | 2 | 8 | 24;
@@ -41,7 +42,7 @@ export type ResolvedConflict = DeadlineConflict & {
   chosenDeadline: string;
   resolvedAt: string;
 };
-export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; audioEnabled: boolean; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; pendingConflicts: DeadlineConflict[]; conflictHistory: ResolvedConflict[]; clockOffset: number; createdAt: number };
+export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; audioEnabled: boolean; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; pendingConflicts: DeadlineConflict[]; conflictHistory: ResolvedConflict[]; summaryCache: Record<string, NoticeSummary>; clockOffset: number; createdAt: number };
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
 export const epoch = (value: string) => Date.parse(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + ':00+07:00');
 export function inputDate(ms: number) { return new Date(ms + 7 * 3600000).toISOString().slice(0, 16); }
@@ -192,9 +193,12 @@ export function markNoticesRead(state: Store, ids: string[]): Store {
   });
   return changed ? { ...state, notices, sources: syncSources(state.enabled, notices, state.sources) } : state;
 }
+export function cacheNoticeSummary(state: Store, noticeId: string, summary: NoticeSummary): Store {
+  return { ...state, summaryCache: { ...state.summaryCache, [noticeId]: summary } };
+}
 export function createStore(): Store {
   const enabled: Source[] = [...SOURCES];
-  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), audioEnabled: true, notices: [], suggestions: [], tasks: [], consumed: [], pendingConflicts: [], conflictHistory: [], clockOffset: 0, createdAt: Date.now() };
+  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), audioEnabled: true, notices: [], suggestions: [], tasks: [], consumed: [], pendingConflicts: [], conflictHistory: [], summaryCache: {}, clockOffset: 0, createdAt: Date.now() };
 }
 export function loadStore(): Store {
   try {
@@ -205,7 +209,8 @@ export function loadStore(): Store {
       const audioEnabled = typeof data.audioEnabled === 'boolean' ? data.audioEnabled : true;
       const pendingConflicts = Array.isArray(data.pendingConflicts) ? data.pendingConflicts : [];
       const conflictHistory = Array.isArray(data.conflictHistory) ? data.conflictHistory : [];
-      return { ...data, enabled, audioEnabled, pendingConflicts, conflictHistory, sources: syncSources(enabled, data.notices, data.sources, fallbackGranted) };
+      const summaryCache = data.summaryCache && typeof data.summaryCache === 'object' ? data.summaryCache : {};
+      return { ...data, enabled, audioEnabled, pendingConflicts, conflictHistory, summaryCache, sources: syncSources(enabled, data.notices, data.sources, fallbackGranted) };
     }
   } catch { /* A fresh demo also works when storage is unavailable. */ }
   return createStore();
@@ -214,8 +219,8 @@ export function fixtures(base: number): Notice[] {
   const thoi_gian = new Date(epoch(inputDate(base + 2 * 86400000).slice(0, 10) + 'T23:59')).toISOString();
   const thoi_gian_nhan = new Date(base).toISOString();
   return [
-    { id: 'web-assignment', nguoi_gui: '', loai: 'lich', khan: false, nguon: 'Teams', tieu_de: 'Bài tập 03 · Thiết kế giao diện web', noi_dung: `Môn Công nghệ Web: Thiết kế giao diện trang đăng nhập responsive bằng HTML/CSS. Nộp mã nguồn và ảnh chụp trên Teams trước ${formatDate(thoi_gian)}.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Thiết kế giao diện trang đăng nhập', mon_hoc: 'Công nghệ Web', requirements: 'Thiết kế giao diện responsive bằng HTML/CSS. Nộp mã nguồn và ảnh chụp kết quả trên Teams.', thoi_gian} },
-    { id: 'unclear-assignment', nguoi_gui: '', loai: 'lich', khan: false, nguon: 'Gmail', tieu_de: 'Chuẩn bị bài đọc cho buổi tới', noi_dung: 'Môn Tiếng Nhật: Đọc bài 12, ghi lại 10 từ mới và nộp trước buổi học sau.', thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Đọc bài 12 và ghi lại 10 từ mới', mon_hoc: 'Tiếng Nhật', requirements: 'Đọc bài 12 và ghi lại 10 từ mới. Thông báo gốc ghi: “nộp trước buổi học sau”. Hãy xác nhận hạn nộp.', thoi_gian: '', priority: 'medium', isAmbiguous: true, rawDeadlineText: 'nộp trước buổi học sau'} },
+    { id: 'web-assignment', nguoi_gui: 'Giảng viên Công nghệ Web', loai: 'lich', khan: false, nguon: 'Teams', tieu_de: 'Bài tập 03 · Thiết kế giao diện web', noi_dung: `Môn Công nghệ Web: Sinh viên thực hiện Bài tập 03 thiết kế giao diện trang đăng nhập responsive bằng HTML/CSS thuần (không dùng framework bên ngoài).\nYêu cầu hiển thị chuẩn trên cả màn hình máy tính (1440px) và điện thoại (390px), có kiểm tra hợp lệ ô email/mật khẩu.\nNộp mã nguồn nén .zip kèm 2 ảnh chụp màn hình trên kênh Teams trước ${formatDate(thoi_gian)}. Lưu ý không nhận bài nộp muộn quá 15 phút.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Thiết kế giao diện trang đăng nhập', mon_hoc: 'Công nghệ Web', requirements: 'Thiết kế giao diện responsive bằng HTML/CSS. Nộp mã nguồn và ảnh chụp kết quả trên Teams.', thoi_gian} },
+    { id: 'unclear-assignment', nguoi_gui: 'Giảng viên Tiếng Nhật', loai: 'lich', khan: false, nguon: 'Gmail', tieu_de: 'Chuẩn bị bài đọc cho buổi tới', noi_dung: `Môn Tiếng Nhật: Để chuẩn bị tốt cho tiết luyện đọc và hội thoại tuần tới, sinh viên đọc kỹ Bài 12 trong giáo trình Minna no Nihongo, gạch chân các mẫu ngữ pháp mới.\nGhi lại ít nhất 10 từ mới kèm nghĩa tiếng Việt và 1 câu ví dụ tự đặt cho mỗi từ vào vở bài tập hoặc file PDF.\nSinh viên nộp trước buổi học sau để giảng viên chấm điểm chuyên cần và gọi trình bày trên lớp.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Đọc bài 12 và ghi lại 10 từ mới', mon_hoc: 'Tiếng Nhật', requirements: 'Đọc bài 12 và ghi lại 10 từ mới. Thông báo gốc ghi: “nộp trước buổi học sau”. Hãy xác nhận hạn nộp.', thoi_gian: '', priority: 'medium', isAmbiguous: true, rawDeadlineText: 'nộp trước buổi học sau'} },
     { id: 'zalo-regular', nguoi_gui: '', loai: 'thong_bao_chung', khan: false, nguon: 'Zalo', tieu_de: 'Tài liệu ôn tập đã có trong nhóm', noi_dung: 'Nhóm lớp đã chia sẻ slide ôn tập tuần này. Mọi người xem trong mục Tệp khi thuận tiện nhé.', thoi_gian_nhan, da_doc: false },
     { id: 'ehust-regular', nguoi_gui: '', loai: 'thong_bao_chung', khan: false, nguon: 'eHust', tieu_de: 'Lịch đăng ký học phần học kỳ tới', noi_dung: 'Sinh viên có thể xem kế hoạch đăng ký học phần học kỳ tới trên cổng đào tạo.', thoi_gian_nhan, da_doc: true },
   ];
@@ -231,7 +236,7 @@ export function simulationFixture(kind: 'regular' | 'assignment' | 'urgent', bas
     const thoi_gian = new Date(base + 3 * 86400000).toISOString();
     const tieu_de = `Bài thực hành · Kiểm tra biểu mẫu · ${stamp}`;
     const requirements = `Kiểm tra biểu mẫu đăng ký và ghi lại ba lỗi cần sửa. Lượt mô phỏng ${stamp}.`;
-    return {id, loai: 'lich', khan: false, nguon: 'Teams', nguoi_gui, tieu_de, noi_dung: `${requirements} Nộp trước ${formatDate(thoi_gian)}.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de, mon_hoc: 'Công nghệ Web', requirements, thoi_gian}};
+    return {id, loai: 'lich', khan: false, nguon: 'Teams', nguoi_gui, tieu_de, noi_dung: `Môn Công nghệ Web: ${requirements}\nSinh viên chạy kiểm thử trên cả mobile 390px và desktop, chụp ảnh minh chứng cho từng lỗi giao diện và giải thích ngắn nguyên nhân.\nNộp báo cáo PDF kèm ảnh chụp trên Teams trước ${formatDate(thoi_gian)}. Lưu ý đặt tên file theo cú pháp MSSV_HoTen_TH.pdf.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de, mon_hoc: 'Công nghệ Web', requirements, thoi_gian}};
   }
   return {id, loai: 'thong_bao_chung', khan: false, nguon: 'Teams', nguoi_gui, tieu_de: `Tài liệu thực hành mới · ${stamp}`, noi_dung: `Đã chia sẻ hướng dẫn kiểm tra biểu mẫu trong mục Tệp. Lượt mô phỏng ${stamp}.`, thoi_gian_nhan, da_doc: false};
 }
