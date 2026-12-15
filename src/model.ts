@@ -5,9 +5,10 @@ export type { ThongBao, LichHen } from '../server/src/schemas/model';
 import { detectDeadlineConflict } from './conflict';
 export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
 export type Priority = 'high' | 'medium' | 'low';
-export type Notice = ThongBao & { urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; priority?: Priority; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
-export type Suggestion = LichHen & { mon_hoc: string; requirements: string; priority?: Priority; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number };
-export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string };
+export type ReminderLeadHours = 0.5 | 1 | 2 | 8 | 24;
+export type Notice = ThongBao & { urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; priority?: Priority; repeatReminder?: boolean; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
+export type Suggestion = Omit<LichHen, 'nhac_truoc_gio'> & { nhac_truoc_gio: ReminderLeadHours; mon_hoc: string; requirements: string; priority?: Priority; repeatReminder?: boolean; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number };
+export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string; reminderStage?: 0 | 1 | 2 };
 export type SourceState = {
   id: Source;
   name: Source;
@@ -55,8 +56,50 @@ export function formatLastReceived(value: string | null | undefined): string {
   return `${hour}:${get('minute')} ${get('day')}/${get('month')}`;
 }
 export function timeOnly(value: string) { return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
+export const SECOND_REMINDER_MS = 15 * 60000;
 export const reminderTime = (task: Suggestion) => epoch(task.thoi_gian) - task.nhac_truoc_gio * 3600000;
-export const reminderKey = (task: Suggestion) => `${task.thoi_gian}/${task.nhac_truoc_gio}`;
+export const secondReminderTime = (task: Suggestion) => epoch(task.thoi_gian) - SECOND_REMINDER_MS;
+export const hasSecondReminder = (task: Suggestion) => Boolean(task.repeatReminder) && task.nhac_truoc_gio * 3600000 > SECOND_REMINDER_MS;
+export const reminderKey = (task: Suggestion) => `${task.thoi_gian}/${task.nhac_truoc_gio}/${task.repeatReminder ? 1 : 0}`;
+export function formatReminderLead(hours: number): string {
+  if (hours === 24) return '1 ngày';
+  if (hours === 0.5) return '30 phút';
+  return `${hours} giờ`;
+}
+export function formatCountdown(dueIso: string, nowMs: number): { text: string; overdue: boolean } {
+  const dueMs = epoch(dueIso);
+  if (!Number.isFinite(dueMs)) return { text: 'Chưa xác định', overdue: false };
+  const diff = dueMs - nowMs;
+  if (diff < 0) return { text: 'Quá hạn', overdue: true };
+  const totalMin = Math.max(1, Math.ceil(diff / 60000));
+  if (totalMin < 60) return { text: `còn ${totalMin} phút`, overdue: false };
+  const totalHours = Math.floor(totalMin / 60);
+  const remMin = totalMin % 60;
+  if (totalHours < 24) {
+    return { text: remMin > 0 && totalHours < 3 ? `còn ${totalHours} giờ ${remMin} phút` : `còn ${totalHours} giờ`, overdue: false };
+  }
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  return { text: remHours > 0 ? `còn ${days} ngày ${remHours} giờ` : `còn ${days} ngày`, overdue: false };
+}
+export function currentReminderStage(task: Task): 0 | 1 | 2 {
+  const key = reminderKey(task);
+  const legacyKey = `${task.thoi_gian}/${task.nhac_truoc_gio}`;
+  if (task.notifiedFor !== key && task.notifiedFor !== legacyKey) return 0;
+  return task.reminderStage ?? 1;
+}
+export function nextReminderTrigger(task: Task, nowMs: number): { stage: 1 | 2; at: number } | null {
+  if (task.trang_thai === 'da_huy' || task.completed) return null;
+  const dueMs = epoch(task.thoi_gian);
+  if (!Number.isFinite(dueMs) || dueMs < nowMs) return null;
+  const stage = currentReminderStage(task);
+  if (stage === 0) return { stage: 1, at: reminderTime(task) };
+  if (stage === 1 && hasSecondReminder(task)) {
+    const at2 = secondReminderTime(task);
+    if (at2 > reminderTime(task)) return { stage: 2, at: at2 };
+  }
+  return null;
+}
 const URGENT_KEYWORD_RE = /đổi\s*phòng|đổi\s*lớp|đổi\s*giờ|hủy\s*(?:buổi\s*)?học|nghỉ\s*học\s*đột\s*xuất|thi\s*đột\s*xuất/i;
 function isWithinHours(eventTime: string | number | null | undefined, nowMs: number, hours: number): boolean {
   if (eventTime === null || eventTime === undefined || eventTime === '') return false;
@@ -275,7 +318,7 @@ export function resolveConflict(
   const tasks = shouldUpdate
     ? state.tasks.map(t =>
         t.id === conflict.taskId
-          ? { ...t, thoi_gian: chosenDeadline, notifiedFor: undefined, reminderReceivedAt: undefined, thay_doi: [...(t.thay_doi || []), changeEntry] }
+          ? { ...t, thoi_gian: chosenDeadline, notifiedFor: undefined, reminderReceivedAt: undefined, reminderStage: 0 as const, thay_doi: [...(t.thay_doi || []), changeEntry] }
           : t,
       )
     : state.tasks;
@@ -301,7 +344,25 @@ export function startDemo(state: Store, mode: Store['mode'], enabled: Source[]):
 }
 export function fireReminders(state: Store, now: number): Store {
   let changed = false;
-  const tasks = state.tasks.map(t => { if (t.trang_thai !== 'da_huy' && !t.completed && now >= reminderTime(t) && t.notifiedFor !== reminderKey(t)) { changed = true; return {...t, notifiedFor: reminderKey(t), reminderReceivedAt: new Date(now).toISOString()}; } return t; });
-  return changed ? {...state, tasks} : state;
+  const tasks = state.tasks.map(t => {
+    if (t.trang_thai === 'da_huy' || t.completed) return t;
+    const dueMs = epoch(t.thoi_gian);
+    if (!Number.isFinite(dueMs) || dueMs < now) return t;
+    const stage = currentReminderStage(t);
+    const key = reminderKey(t);
+    const t1 = reminderTime(t);
+    const canRepeat = hasSecondReminder(t);
+    const t2 = secondReminderTime(t);
+    if (stage < 2 && canRepeat && now >= t2) {
+      changed = true;
+      return { ...t, notifiedFor: key, reminderStage: 2 as const, reminderReceivedAt: new Date(now).toISOString() };
+    }
+    if (stage === 0 && now >= t1) {
+      changed = true;
+      return { ...t, notifiedFor: key, reminderStage: 1 as const, reminderReceivedAt: new Date(now).toISOString() };
+    }
+    return t;
+  });
+  return changed ? { ...state, tasks } : state;
 }
 export function sortedTasks(tasks: Task[]) { return [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || epoch(a.thoi_gian) - epoch(b.thoi_gian)); }

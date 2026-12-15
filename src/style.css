@@ -293,3 +293,14 @@ footer>span:last-child{text-align:right}
 .conflict-actions{display:grid;gap:7px}
 .conflict-actions .button{width:100%;min-height:38px;font-size:11px}
 .conflict-note{display:block;margin-top:10px;font-size:9.5px;color:#6b7d70;text-align:center;line-height:1.5}
+
+/* Task 7: Relative countdown, overdue badge & max-2 repeat reminder toggle */
+.countdown-pill{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;background:#eaf3ec;color:#1f6041;font-size:9px;font-weight:650;margin-left:4px}
+.overdue-badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:#fde2e6;color:#b42335;font-size:9px;font-weight:750;margin-left:4px}
+.repeat-badge{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;background:#eef2f8;color:#3d5c8a;font-size:9px;font-weight:650;margin-left:4px}
+.repeat-toggle-row{display:flex;align-items:flex-start;gap:10px;margin-top:14px;padding:10px 12px;border-radius:8px;background:#f4f8f3;border:1px solid #dce6da;cursor:pointer}
+.repeat-toggle-row input{accent-color:var(--green);width:17px;height:17px;margin-top:2px;flex-shrink:0;cursor:pointer}
+.repeat-toggle-row span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.repeat-toggle-row strong{font-size:11px;font-weight:650;color:#234436}
+.repeat-toggle-row small{font-size:9.5px;line-height:1.5;color:#5a6e5b}
+.repeat-detail-note{display:block;font-size:9.5px;color:#4f685a;line-height:1.5;margin-top:2px}
