@@ -26,7 +26,7 @@ test('Nút ảo trên S01/S02/S03, đóng panel, gửi thường/khẩn/bài t�
   await trigger.click();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Demo — ngoài app')).toBeVisible();
-  await expect(dialog.getByRole('button')).toHaveCount(6);
+  await expect(dialog.getByRole('button')).toHaveCount(7);
   await page.screenshot({path: `artifacts/screenshots/${testInfo.project.name}-virtual-home-panel.png`});
   await dialog.getByRole('button', {name: 'Đóng bảng mô phỏng'}).click();
   await trigger.click();

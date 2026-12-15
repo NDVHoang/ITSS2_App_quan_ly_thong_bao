@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createStore,
+  currentReminderStage,
+  fireReminders,
+  formatCountdown,
+  nextReminderTrigger,
+  reminderTime,
+  secondReminderTime,
+} from '../model';
+import { StorageService, hydrateStore, pruneOldGeneralNotices } from '../storage';
+import { formatDeadlineDelta, highlightDeadlineSegments } from '../components/ConflictDiffViewer';
+import type { Notice, Task } from '../model';
+
+const NOW = Date.parse('2026-12-15T10:00:00+07:00');
+
+function makeTask(overrides: Partial<Task> = {}): Task {
+  return {
+    id: 'task-1',
+    tieu_de: 'Nộp bài tập Web',
+    mon_hoc: 'Công nghệ Web',
+    requirements: 'Nộp trên Teams',
+    thoi_gian: '2026-12-15T13:00:00+07:00',
+    nhac_truoc_gio: 2,
+    trang_thai: 'da_luu',
+    thong_bao_goc_id: 'notice-1',
+    completed: false,
+    repeatReminder: true,
+    reminderStage: 0,
+    ...overrides,
+  };
+}
+
+describe('StorageService, reminders (max 2), and ConflictDiffViewer helpers', () => {
+  it('formats relative countdown and overdue status accurately', () => {
+    expect(formatCountdown('2026-12-15T10:25:00+07:00', NOW)).toEqual({ text: 'còn 25 phút', overdue: false });
+    expect(formatCountdown('2026-12-15T13:00:00+07:00', NOW)).toEqual({ text: 'còn 3 giờ', overdue: false });
+    expect(formatCountdown('2026-12-16T12:00:00+07:00', NOW)).toEqual({ text: 'còn 1 ngày 2 giờ', overdue: false });
+    expect(formatCountdown('2026-12-15T09:59:00+07:00', NOW)).toEqual({ text: 'Quá hạn', overdue: true });
+  });
+
+  it('fires repeat reminders at most 2 times and stops on complete/cancel/overdue', () => {
+    const task = makeTask({ nhac_truoc_gio: 2, repeatReminder: true });
+    const base = { ...createStore(), tasks: [task] };
+    const t1 = reminderTime(task);
+    const t2 = secondReminderTime(task);
+
+    expect(fireReminders(base, t1 - 1000)).toBe(base);
+    const after1 = fireReminders(base, t1);
+    expect(currentReminderStage(after1.tasks[0])).toBe(1);
+    expect(nextReminderTrigger(after1.tasks[0], t1)).toEqual({ stage: 2, at: t2 });
+
+    const after2 = fireReminders(after1, t2);
+    expect(currentReminderStage(after2.tasks[0])).toBe(2);
+    expect(fireReminders(after2, t2 + 60000)).toBe(after2);
+    expect(nextReminderTrigger(after2.tasks[0], t2)).toBeNull();
+
+    const stopped = { ...createStore(), tasks: [makeTask({ completed: true }), makeTask({ id: 't2', trang_thai: 'da_huy' }), makeTask({ id: 't3', thoi_gian: '2026-12-15T09:00:00+07:00' })] };
+    expect(fireReminders(stopped, NOW)).toBe(stopped);
+  });
+
+  it('hydrates legacy localStorage JSON smoothly in < 100ms', () => {
+    const legacy = { version: 2, onboarded: true, mode: 'custom', enabled: ['Teams'], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: NOW };
+    const t0 = performance.now();
+    const store = hydrateStore(legacy);
+    expect(performance.now() - t0).toBeLessThan(100);
+    expect(store.audioEnabled).toBe(true);
+    expect(store.pendingConflicts).toEqual([]);
+    expect(store.conflictHistory).toEqual([]);
+    expect(store.summaryCache).toEqual({});
+    expect(store.sources.Teams.isEnabled).toBe(true);
+  });
+
+  it('prunes > 30-day general notices on QuotaExceededError and retries save', () => {
+    const oldGeneral: Notice = { id: 'old-g', nguon: 'Zalo', nguoi_gui: '', tieu_de: 'Cũ', noi_dung: 'Tin cũ', thoi_gian_nhan: new Date(NOW - 40 * 86400000).toISOString(), da_doc: true, loai: 'thong_bao_chung', khan: false };
+    const oldUrgent: Notice = { ...oldGeneral, id: 'old-u', loai: 'thay_doi_lich', khan: true };
+    const state = { ...createStore(), notices: [oldGeneral, oldUrgent] };
+    expect(pruneOldGeneralNotices(state, NOW).notices.map(n => n.id)).toEqual(['old-u']);
+
+    let calls = 0;
+    const mockStorage = {
+      setItem: () => {
+        calls++;
+        if (calls === 1) {
+          const err = new Error('Quota');
+          err.name = 'QuotaExceededError';
+          throw err;
+        }
+      },
+    };
+    const res = StorageService.save(state, mockStorage, NOW);
+    expect(res.ok).toBe(true);
+    expect(res.pruned).toBe(true);
+    expect(calls).toBe(2);
+  });
+
+  it('computes deadline delta labels and highlights deadline phrases', () => {
+    expect(formatDeadlineDelta('2026-12-17T23:59:00+07:00', '2026-12-17T18:59:00+07:00')).toEqual({ label: 'Sớm hơn 5 giờ', isEarlier: true });
+    expect(formatDeadlineDelta('2026-12-17T18:00:00+07:00', '2026-12-19T18:00:00+07:00')).toEqual({ label: 'Lùi thêm +2 ngày', isEarlier: false });
+    const marks = highlightDeadlineSegments('Nộp trước 23:59 ngày 17/12/2026').filter(s => s.highlight);
+    expect(marks.length).toBeGreaterThanOrEqual(1);
+  });
+});

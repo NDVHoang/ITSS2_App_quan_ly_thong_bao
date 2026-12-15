@@ -1,60 +1,60 @@
-# Kiểm thử AI backend và trang Thông báo
+# Báo cáo Kiểm thử MVP Phase 2 — Team A (100% Frontend-only)
 
-Ngày cập nhật: 17/11/2026. Nhánh `feat/ai-backend-and-demo-controls`, base `origin/main` tại `9a43fe3`. PR #6 được chuyển Ready for review theo yêu cầu; chưa merge.
+Ngày cập nhật: 15/12/2026. Nhánh `phase2-team-a`. Toàn bộ logic phân loại, trích xuất hạn nộp, phát hiện mâu thuẫn deadline, nhắc lặp tối đa 2 lần, âm báo Web Audio, tóm tắt thông báo dài (`Smart Summary`) và lưu trữ `StorageService` chạy 100% trên trình duyệt, không phụ thuộc thư mục `server/`.
 
-## Thay đổi mới
+## 1. Bộ Unit Test Frontend (Vitest — `src/__tests__/`)
 
-- Trang chủ hiện 3 thông báo mới nhất, bấm tin mở trang Thông báo; footer có 3 tab.
-- Trang Thông báo phân trang 10 tin sau khi lọc nguồn/loại/mức khẩn và sắp xếp mới/cũ; đổi bộ lọc về trang 1, có trạng thái rỗng.
-- Tóm tắt vẫn xét toàn bộ thông báo trong mốc đã chọn; mở được tin gốc.
-- Cảnh báo AI lỗi hoặc chưa đủ chắc chắn được lưu trên thẻ và nội dung tin; không còn fallback âm thầm.
-- Tăng tương phản, giảm khoảng cách dòng/header; nút mô phỏng absolute, không dành riêng một hàng phía trên footer.
+Cấu hình tại `vitest.config.ts` và script `"test:unit": "vitest run"` trong `package.json`:
 
-## Kết quả thực tế
+- `src/__tests__/deadlineParser.test.ts` — **21 test cases**:
+  - 10 thông báo hạn rõ tiếng Việt (`DD/MM`, `DD/MM/YYYY`, `23:59 hôm nay`, `ngày mai`, `thứ 5 tuần này`, `thứ 6 tuần sau`, `gia hạn`, phân biệt ngày giao bài vs hạn nộp).
+  - 5 thông báo hạn mơ hồ (`nộp vào tuần sau`, `trước buổi học sau`, chỉ có ngày/thứ thiếu giờ, chỉ có ngày giao bài) — xác nhận `isAmbiguous: true`, `extractedDueDate: null` (tuyệt đối không tự đoán giờ).
+  - 5 thông báo thường không có deadline (`isAssignment: false`).
+  - 1 case kiểm tra bộ từ khóa khẩn mở rộng (`đổi phòng`, `đổi lớp`, `đổi giờ`, `hủy học`, `nghỉ học đột xuất`, `thi đột xuất`) và ca học sát giờ `< 2 giờ` (`13:40` cho ca `14:00`).
+- `src/__tests__/conflict.test.ts` — **4 test cases**:
+  - Kiểm chứng không báo nhầm giữa `Lab 1` vs `Lab 2`, `Bài tập 01` vs `02`, `BT1` vs `BT2`, `Chương 3` vs `Chương 4`.
+  - Phát hiện lệch hạn `> 1 giờ` giữa 2 nguồn (Teams vs Zalo), chặn tự ghi đè `task.thoi_gian`.
+  - Bỏ qua chênh lệch `<= 1 giờ`.
+  - Kiểm chứng đủ 3 chế độ giải quyết (`kept_old`, `used_new`, `custom`), reset `notifiedFor`/`reminderStage` và ghi `conflictHistory`.
+- `src/__tests__/summarizer.test.ts` — **4 test cases**:
+  - Preset summary cho 2 fixture dài (`web-assignment`, `unclear-assignment`, `> 250` ký tự).
+  - Tóm tắt tự động tin bài tập dài `< 100` từ, `< 50ms`, giữ nguyên mốc giờ/môn và trích `actionItems`.
+  - Fallback «Tin tham khảo — không yêu cầu nộp bài» cho tin dài không có hành động.
+  - `summarizeBatchLocal` chạy cục bộ `< 50ms`.
+- `src/__tests__/storageAndReminders.test.ts` — **5 test cases**:
+  - `formatCountdown` («còn 25 phút», «còn 3 giờ», «còn 1 ngày 2 giờ», «Quá hạn»).
+  - Nhắc lặp tối đa 2 lần (Lần 1 đúng mốc chọn, Lần 2 trước hạn 15 phút, không có lần 3), ngừng ngay khi hoàn thành / hủy / quá hạn.
+  - `hydrateStore` chuyển đổi mượt dữ liệu Phase 1 sang schema Phase 2 trong `< 100ms`.
+  - `StorageService.save` tự dọn tin thường `> 30 ngày` khi gặp `QuotaExceededError` rồi lưu lại thành công.
+  - `formatDeadlineDelta` và `highlightDeadlineSegments` cho `ConflictDiffViewer`.
 
-- `npm run build`: thành công, TypeScript strict + Vite 6.4.6, 1587 modules.
-- `cd server; npm run build`: thành công.
-- `cd server; npm test`: **13/13 passed**, 3 files, Vitest 5.1.0 (2.33 giây).
-- `npm test -- --workers=2`: **54/54 passed (2.4 phút)**, không failed/skipped.
-- Sau chỉnh CSS tránh nút nổi đè nút phân trang: build lại thành công; `npx playwright test tests/notifications.spec.ts --workers=2`: **4/4 passed (12.5 giây)**.
-- `git diff --check`: không có lỗi whitespace.
-- Detector Impeccable: 4 cảnh báo thẩm mỹ về viền nhấn màu; giữ lại để thể hiện tin khẩn và cảnh báo AI theo yêu cầu, không phải lỗi chức năng.
-- Không đổi dependency; npm ci root/server đã pass ở lần bàn giao trước trên cùng lockfile (audit 0 vulnerabilities).
+## 2. Bộ Playwright E2E (`tests/` — Desktop 1440×1000 & Mobile 390×844)
 
-Lượt full đầu của lần cập nhật này: 48 passed, 6 failed. Đã sửa test thời gian chờ hai banner (chờ từng banner render rồi tiến 5 giây), và bổ sung tên truy cập cho ô chọn bộ lọc. Không bỏ test hay assertion.
+- Đã thay bỏ `waitForTimeout(4500)` trong `tests/demo.spec.ts` bằng `expect(...).toBeVisible()` / `toHaveURL(...)`.
+- Đã cập nhật `tests/virtual-home.spec.ts` (7 nút trong hộp thoại mô phỏng gồm nút «Gửi tin mâu thuẫn deadline»).
+- Đã cập nhật `tests/ai-controls.spec.ts` sang kiểm thử 100% phân loại & tóm tắt cục bộ trên Frontend (xác nhận không gọi `/classify` hay `/summarize` ra backend).
+- Đã bổ sung `tests/phase2-team-a.spec.ts` kiểm thử đầy đủ 5 nhóm luồng Phase 2 Team A:
+  1. **Task 1 & 2**: Toggle nguồn S01, «Chưa có thông báo» / `HH:mm DD/MM`, bật/tắt âm báo không lỗi console, giữ nguyên sau F5.
+  2. **Task 3**: Lọc đa chiều (`Nguồn` + `Trạng thái đọc`), Empty State + «Xóa bộ lọc», «Đánh dấu tất cả đã đọc» và badge chưa đọc đồng bộ sau F5.
+  3. **Task 5, 6 & 9**: Highlight hạn mơ hồ cam tại S03, mức ưu tiên, 1-click «Gửi tin mâu thuẫn deadline», `ConflictDiffViewer` (trục thời gian + bôi vàng `<mark>`), đóng mở lại từ badge đỏ, giải quyết và xem lịch sử tại `S04 Detail` sau F5.
+  4. **Task 7**: Đếm ngược hạn nộp, nhắc lặp tối đa 2 lần qua `?interview=1` (`Tua đến giờ nhắc` lần 1 → lần 2 → hết lượt), hoàn thành task ngừng nhắc ngay.
+  5. **Task 8**: Widget «Tóm tắt nhanh · Smart Summary» hiện cho tin dài `> 200` ký tự, lưu cache qua F5 và ẩn với tin ngắn.
 
-## Phạm vi
+## 3. Lệnh thực thi xác nhận trên máy
 
-27 test case × desktop 1440×1000 và mobile 390×844, Microsoft Edge headless, mỗi test có context/localStorage riêng. Chạy trên Vite cổng 4173; các ca AI dùng Playwright route mock, không dùng thông báo thật hay gọi model thật trong suite.
+*(Ghi chú môi trường: công cụ terminal trong sandbox hiện tại gặp lỗi `powershell: executable file not found in %PATH%` nên chưa thể chạy trực tiếp lệnh npm/Playwright từ phiên này. Vui lòng chạy các lệnh sau tại thư mục `ITSS2_App_quan_ly_thong_bao` để cài `vitest` và xác nhận 100% pass)*:
 
-- 17 case demo/mô phỏng trước đó: nguồn, lưu/sửa/bỏ nhiệm vụ, nhắc hạn, rung giả lập, reset, banner, keyboard/focus và bố cục.
-- 8 case AI: model v2, phân loại/chờ xác nhận, thay đổi/hủy lịch/lịch sử, fallback và cảnh báo, tóm tắt/loading/mở gốc/ba mốc/mốc trống/đủ tiêu đề khi API lỗi.
-- 2 case trang Thông báo: preview 3 tin, điều hướng/đánh dấu đọc/tải lại, 24 tin chia 3 trang, thứ tự mới/cũ, lọc kết hợp, trạng thái rỗng và phục hồi.
-- 13 server tests mock SDK/HTTP: config, health/CORS, input/body/rate limit, schema sai, lỗi AI, summary thiếu ID, giới hạn 50, json_schema → json_object và retry.
+```powershell
+# 1. Cài vitest (nếu chưa có trong node_modules)
+npm install
 
-## Ảnh
+# 2. Chạy toàn bộ Unit Test Frontend (34 test cases)
+npm run test:unit
 
-Theo quy ước `artifacts/screenshots/`, các ảnh cũ được cập nhật. Ảnh mới:
+# 3. Build TypeScript strict + Vite production bundle
+npm run build
 
-- [Desktop trang chủ](screenshots/desktop-home-preview.png), [mobile trang chủ](screenshots/mobile-home-preview.png).
-- [Desktop Thông báo](screenshots/desktop-notifications-page.png), [mobile Thông báo](screenshots/mobile-notifications-page.png).
-- [Desktop phân trang](screenshots/desktop-notifications-pagination.png), [mobile phân trang](screenshots/mobile-notifications-pagination.png).
-- Ảnh AI banner và tóm tắt desktop/mobile tiếp tục được cập nhật bởi suite.
-
-Đã xem ảnh desktop trang Thông báo và mobile phân trang. Phát hiện nút nổi chạm nút Sau; đã chừa 52px bên phải hàng phân trang và thêm assertion hai nút không đè nhau. Ảnh xác nhận sau sửa đã được xem.
-
-## Giới hạn
-
-- Chưa deploy Render; cấu hình theo `server/README.md`. Frontend cần VITE_API_BASE_URL, backend cần MODEL/LLM_API_KEY/LLM_BASE_URL/ALLOWED_ORIGINS.
-- Đã smoke thử `/summarize` riêng với 2 thông báo giả: API trả thành công, AI gộp thành một dòng. Chưa xác nhận mọi trường hợp với provider thật; suite vẫn dùng mock.
-- Phân trang/lọc chạy trên dữ liệu localStorage; backend không lưu thông báo. V1 không migrate; fixture hạn mơ hồ vẫn để người dùng bổ sung.
-- Rate limit là bộ nhớ một tiến trình theo socket IP; sau proxy có thể chung quota.
-- Chưa kiểm tra Safari iOS/rung phần cứng/push khi đóng trang. Không sửa CI/CD, database hoặc infra, không tạo issue và không merge.
-
-## Cập nhật thu gọn footer
-
-- Bỏ dòng thương hiệu cuối nội dung và padding-bottom 60px dư; giữ thanh điều hướng và nút mô phỏng absolute.
-- `npm run build`: pass.
-- `npx playwright test tests/notifications.spec.ts tests/virtual-home.spec.ts --workers=2`: **8/8 passed (18.9 giây)**, desktop/mobile.
-- Đã cập nhật ảnh trang chủ, trang Thông báo, phân trang và nút/bảng mô phỏng cho cả hai viewport.
-- Không chạy lại toàn bộ suite hoặc backend cho sửa đổi 2 dòng UI này; kết quả full 54/54 và server 13/13 ở mục trước là lần kiểm tra trước sửa footer.
+# 4. Chạy preview và toàn bộ Playwright E2E (Desktop 1440x1000 & Mobile 390x844)
+Start-Process powershell -ArgumentList "npm run preview -- --port 4173"
+npm test
+```
