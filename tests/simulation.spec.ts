@@ -1,12 +1,14 @@
 import { inputDate } from '../src/model';
 import { test, expect } from '@playwright/test';
 import type { Store } from '../src/model';
+import { freezeDemoClock } from './demo-clock';
+
+test.beforeEach(async ({page}) => freezeDemoClock(page));
 
 const key = 'nhip-hoc-mvp-v2';
 const state = (page: import('@playwright/test').Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, key);
 
 test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài tập và reset', async ({ page }) => {
-  await page.clock.install();
   await page.goto('/');
   const panel = page.getByRole('region', { name: 'Bảng điều khiển mô phỏng' });
   await expect(panel).toBeVisible();
@@ -20,7 +22,13 @@ test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài t�
   expect(new Set(regular.map(n => n.id)).size).toBe(2);
   await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await page.getByRole('button', { name: 'Tin thường', exact: true }).click();
-  await page.clock.fastForward(10000);
+  // React schedules the next five-second timer after switching banners.
+  const banner = page.getByRole('status', {name:'Thông báo hệ thống mô phỏng'});
+  await expect(banner).toContainText(regular[1].tieu_de);
+  await page.clock.fastForward(5000);
+  await expect(banner).toContainText(regular[0].tieu_de);
+  await page.clock.fastForward(5000);
+  await expect(banner).toHaveCount(0);
   await expect(page.locator('.notification-item').filter({ hasText: regular[0].tieu_de })).toHaveCount(1);
   expect(regular[0].tieu_de).not.toBe(regular[1].tieu_de);
 
@@ -60,10 +68,10 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
     Object.defineProperty(window, 'vibrations', { value: calls });
     Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (pattern: unknown) => { calls.push(pattern); return true; } });
   });
-  await page.clock.install();
   await page.goto('/');
   await page.getByRole('button', { name: 'Để sau', exact: true }).click();
   // Let the existing automatic urgent notification arrive first.
+  await expect(page.getByRole('link', {name:'Trang chủ', exact:true})).toHaveAttribute('aria-current', 'page');
   await page.clock.fastForward(15000);
   await expect(page.locator('.banner-urgent')).toBeVisible();
   await page.clock.fastForward(5000);
@@ -100,7 +108,6 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
 });
 
 test('Cả ba nút gửi đều tuân theo nguồn Teams đã tắt', async ({ page }) => {
-  await page.clock.install();
   await page.goto('/');
   await page.getByLabel('Teams', { exact: false }).uncheck();
   await page.getByRole('button', { name: 'Cấp quyền mô phỏng', exact: true }).click();

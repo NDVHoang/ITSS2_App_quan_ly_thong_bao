@@ -1,12 +1,13 @@
 import {test, expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 import type {Store} from '../src/model';
+import {freezeDemoClock} from './demo-clock';
+
+test.beforeEach(async ({page}) => freezeDemoClock(page));
 
 const key = 'nhip-hoc-mvp-v2';
 const state = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, key);
 async function start(page: Page) {
-  await page.clock.install();
-  await page.clock.pauseAt(new Date(Date.now()+1000));
   await page.goto('/');
   await page.getByRole('button', {name: 'Để sau', exact: true}).click();
 }

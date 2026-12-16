@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { createStore } from '../src/model';
+import { fixed, freezeDemoClock } from './demo-clock';
+
+test.beforeEach(async ({page}) => freezeDemoClock(page));
 
 test('Trang chủ hiện ba tin; tab Thông báo dành riêng cho danh sách đầy đủ', async ({page}, info) => {
-  await page.clock.install();
   await page.goto('/');
   await page.getByRole('button', {name:'Để sau',exact:true}).click();
   await expect(page.locator('.notification-item')).toHaveCount(3);
@@ -28,7 +30,7 @@ test('Trang chủ hiện ba tin; tab Thông báo dành riêng cho danh sách đ�
 });
 
 test('Phân trang 10 tin, sắp xếp và kết hợp bộ lọc; lọc rỗng có thể phục hồi', async ({page}, info) => {
-  const data = createStore();
+  const data = {...createStore(), createdAt: fixed.getTime()};
   data.onboarded = true;
   data.notices = Array.from({length:24},(_,i)=>({id:`notice-${i}`,nguon:i%2===0?'Teams':'Gmail',nguoi_gui:'Giảng viên',tieu_de:`Tin ${i}`,noi_dung:`Nội dung ${i}`,thoi_gian_nhan:new Date(data.createdAt+i*1000).toISOString(),da_doc:false,loai:i%4===0?'lich':'thong_bao_chung',khan:i%3===0}));
   await page.addInitScript(store=>localStorage.setItem('nhip-hoc-mvp-v2',JSON.stringify(store)),data);

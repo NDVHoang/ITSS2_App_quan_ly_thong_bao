@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
 import type { Store } from '../src/model';
+import { freezeDemoClock } from './demo-clock';
+
+test.beforeEach(async ({page}) => freezeDemoClock(page));
 
 const key = 'nhip-hoc-mvp-v2';
 test('Nút ảo trên S01/S02/S03, đóng panel, gửi thường/khẩn/bài tập và reset', async ({ page }, testInfo) => {
-  await page.clock.install();
   await page.goto('/');
   const trigger = page.getByRole('button', {name: 'Mở bảng điều khiển mô phỏng'});
   const dialog = page.getByRole('dialog', {name: 'Mô phỏng', exact: true});
