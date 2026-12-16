@@ -68,9 +68,9 @@ test('Phân loại cục bộ: nhận diện bài tập hạn rõ/mơ hồ, tin 
 
   await custom(page, 'Tin tham khảo', 'Chúc cả lớp cuối tuần vui vẻ!');
   await page.clock.fastForward(5000);
-  const afterGeneral = await state(page);
-  expect(afterGeneral.notices[0]).toMatchObject({ loai: 'thong_bao_chung', khan: false });
-  expect(afterGeneral.notices[0].canh_bao_ai).toBeUndefined();
+  const general = (await state(page)).notices.find(n => n.tieu_de === 'Tin tham khảo');
+  expect(general).toMatchObject({ loai: 'thong_bao_chung', khan: false });
+  expect(general?.canh_bao_ai).toBeUndefined();
   expect(backendCalls).toEqual([]);
 });
 

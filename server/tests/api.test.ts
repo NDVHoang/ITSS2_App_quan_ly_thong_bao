@@ -14,6 +14,19 @@ describe('HTTP boundaries',()=>{
     expect((await app.request('/health',{headers:{Origin:'http://localhost:5173'}})).headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
     expect((await app.request('/health',{headers:{Origin:'https://evil.example'}})).headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
+  it('accepts JSON preflight only for configured browser origins', async () => {
+    const app = createApp(config);
+    const preflight = (origin: string) => app.request('/summarize', { method: 'OPTIONS', headers: {
+      Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'Content-Type',
+    } });
+    const allowed = await preflight(config.origins[0]);
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe(config.origins[0]);
+    expect(allowed.headers.get('Access-Control-Allow-Methods')).toContain('POST');
+    expect(allowed.headers.get('Access-Control-Allow-Headers')?.toLowerCase()).toContain('content-type');
+    expect((await preflight('https://other.example')).headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(askAI).not.toHaveBeenCalled();
+  });
   it('requires all model configuration',()=>{
     for (const key of ['MODEL','LLM_API_KEY','LLM_BASE_URL']) expect(()=>readConfig({...{MODEL:'m',LLM_API_KEY:'k',LLM_BASE_URL:'https://example.com/v1'},[key]:''})).toThrow(key);
   });

@@ -96,7 +96,7 @@ test('Task 5, 6 & 9: Hạn mơ hồ S03, ưu tiên, đối chiếu ConflictDiffV
   await page.locator('.suggestion-card').filter({ hasText: 'Thiết kế giao diện trang đăng nhập' }).click();
   await page.getByRole('button', { name: 'Lưu nhiệm vụ', exact: true }).click();
   await page.locator('.tasks-disclosure').evaluate((el: HTMLDetailsElement) => { el.open = true; });
-  await page.getByRole('button', { name: /Thiết kế giao diện trang đăng nhập/ }).click();
+  await page.getByRole('button', { name: 'Xem chi tiết: Thiết kế giao diện trang đăng nhập', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Lịch sử đối chiếu mâu thuẫn' })).toBeVisible();
 
   await page.reload();
@@ -160,4 +160,31 @@ test('Task 8: Widget Tóm tắt nhanh hiện cho tin dài (> 200 ký tự), lưu
 
   const saved = await page.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, key);
   expect(saved.summaryCache['web-assignment']).toBeDefined();
+});
+
+test('Demo 360px: tổng hợp, đối chiếu và đặt lại sạch qua ba lượt', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  const panel = page.getByRole('region', { name: 'Bảng điều khiển mô phỏng' });
+  for (let round = 0; round < 3; round++) {
+    await page.getByRole('button', { name: 'Để sau', exact: true }).click();
+    await page.getByRole('button', { name: 'Tắt âm thanh cảnh báo', exact: true }).click();
+    await panel.getByRole('button', { name: 'Gửi thông báo khẩn cấp', exact: true }).click();
+    await expect(page.locator('.phone-banner.banner-urgent')).toBeVisible();
+    await panel.getByRole('button', { name: 'Gửi tin mâu thuẫn deadline', exact: true }).click();
+    await page.getByRole('button', { name: 'Cập nhật theo hạn mới', exact: true }).click();
+    await page.getByRole('link', { name: 'Thông báo', exact: true }).click();
+    await page.locator('.notification-item').filter({ hasText: 'Bài tập 03 · Thiết kế giao diện web' }).last().click();
+    await page.getByRole('button', { name: /^Tóm tắt nhanh/ }).click();
+    await expect(page.getByRole('region', { name: 'Tóm tắt nhanh thông báo' })).toBeVisible();
+    expect(await page.locator('.app-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await panel.getByRole('button', { name: 'Đặt lại demo', exact: true }).click();
+    await expect(page).toHaveURL(/#\/s01$/);
+    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), key)).toBeNull();
+    await expect(page.getByRole('button', { name: 'Tắt âm thanh cảnh báo', exact: true })).toBeVisible();
+  }
+  expect(errors).toEqual([]);
 });

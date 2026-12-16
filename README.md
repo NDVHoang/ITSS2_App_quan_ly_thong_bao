@@ -80,6 +80,12 @@ Remove-Item Env:DEMO_URL
 
 Với hosting có pipeline: build command là `npm ci && npm run build`, output directory là `dist`. Các lệnh này là cho cấu hình hosting; trong PowerShell, chạy từng lệnh riêng. Không dùng cách mở `index.html` trực tiếp qua `file://`; hãy mở URL HTTP/HTTPS.
 
+## Chạy nhanh 5 kịch bản demo Team A
+
+1. Chọn **Để sau**, chờ tin Teams đổi phòng trong Trang chủ và mở tin để xem phòng mới.
+2. Mở **Chờ xác nhận**: lưu bài Công nghệ Web với hạn có sẵn; mở bài Tiếng Nhật để kiểm tra hạn trống. Dùng **Gửi tin mâu thuẫn deadline** để đối chiếu hạn Web từ Teams và Zalo.
+3. Mở tin Bài tập 03 trong tab **Thông báo**, chọn **Tóm tắt nhanh**, rồi dùng **Đặt lại demo** trước lượt tiếp theo.
+
 ## Hai câu giao nhiệm vụ cho người tham gia
 
 1. “Bạn sắp đến lớp Công nghệ Web. Hãy cho biết bạn sẽ đến phòng nào.”
@@ -97,10 +103,10 @@ Tài liệu giải pháp 3 trang đính kèm là cơ sở cho hai nhóm chức n
 
 ## Backend AI và điều khiển demo
 
-Xem [server/README.md](server/README.md) để chạy API Hono hoặc deploy Render. Frontend dùng `VITE_API_BASE_URL` (ví dụ `http://localhost:3000`); đặt biến trước khi build. Không đặt API key trong biến `VITE_*`. Không cấu hình API hoặc API lỗi: phân loại dùng regex và tóm tắt nhanh liệt kê đủ tiêu đề.
+Bản Team A phân loại và tóm tắt ngay trên trình duyệt, không gọi API. API Hono vẫn có thể chạy độc lập; xem [server/README.md](server/README.md). Không đặt API key trong biến `VITE_*`.
 
-Hai bảng mô phỏng dùng chung biểu mẫu **Gửi thông báo tự nhập**. Chỉ chọn nguồn đang bật. Lịch mới vào **Chờ xác nhận** (mặc định đóng), người dùng kiểm tra rồi lưu; thay đổi lịch đã ghép được cập nhật ngay và giữ lịch sử. Banner nền tối hiện khoảng 5 giây trước khi tin vào dòng thời gian. Nút **Tóm tắt** hỗ trợ hôm nay, từ lần mở trước và 7 ngày qua.
+Hai bảng mô phỏng dùng chung biểu mẫu **Gửi thông báo tự nhập**. Chỉ chọn nguồn đang bật. Bài tập mới vào **Chờ xác nhận** (mặc định đóng), người dùng kiểm tra rồi lưu. Nếu hai nguồn báo hạn khác nhau quá một giờ cho cùng bài, người dùng chọn hạn trước khi cập nhật; quyết định được lưu trong lịch sử. Banner nền tối hiện khoảng 5 giây trước khi tin vào dòng thời gian. Nút **Tóm tắt** hỗ trợ hôm nay, từ lần mở trước và 7 ngày qua.
 
 Dữ liệu dùng key localStorage v2; dữ liệu v1 không migrate. Backend không lưu hay log nội dung thông báo. Chưa kết nối tài khoản nguồn thật hoặc push notification khi đóng trình duyệt.
 
-Trang chủ chỉ hiện 3 tin mới nhất, có nút **Xem tất cả**. Trang Thông báo phân trang 10 tin sau khi lọc/sắp xếp; đổi bộ lọc về trang 1. Tóm tắt xử lý toàn bộ tin trong mốc đã chọn, không giới hạn ở trang đang xem. Phân loại phải dùng dự phòng sẽ có cảnh báo lưu cùng thông báo. Nút mô phỏng nổi dùng absolute, không giữ một hàng riêng trên footer.
+Trang chủ chỉ hiện 3 tin mới nhất, có nút **Xem tất cả**. Trang Thông báo phân trang 10 tin sau khi lọc/sắp xếp; đổi bộ lọc về trang 1. Tóm tắt xử lý toàn bộ tin trong mốc đã chọn, không giới hạn ở trang đang xem. Nút mô phỏng nổi dùng absolute, không giữ một hàng riêng trên footer.

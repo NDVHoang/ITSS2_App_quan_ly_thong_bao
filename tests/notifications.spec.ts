@@ -16,9 +16,9 @@ test('Trang chủ hiện ba tin; tab Thông báo dành riêng cho danh sách đ�
   await expect(page.getByRole('button', {name:'Tóm tắt',exact:true})).toBeVisible();
   await page.screenshot({path:`artifacts/screenshots/${info.project.name}-notifications-page.png`,fullPage:true});
   await page.getByRole('link', {name:'Trang chủ',exact:true}).click();
-  const first = page.locator('.notification-item').first();
-  const title = await first.locator('strong').innerText();
-  await first.click();
+  const unread = page.locator('.notification-item').filter({ hasText: 'Tài liệu ôn tập đã có trong nhóm' });
+  const title = await unread.locator('strong').innerText();
+  await unread.click();
   await expect(page.getByRole('region', {name:'Nội dung thông báo'})).toContainText(title);
   await page.getByRole('button', {name:'Đánh dấu đã đọc',exact:true}).click();
   await page.reload();

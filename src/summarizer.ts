@@ -38,7 +38,7 @@ export const PRESET_SUMMARIES: Record<string, NoticeSummary> = {
 
 const URGENT_SCORE_RE = /đổi\s*phòng|đổi\s*lớp|đổi\s*giờ|hủy\s*(?:buổi\s*)?học|nghỉ\s*học|thi\s*đột\s*xuất|khẩn/i;
 const DEADLINE_SCORE_RE = /hạn\s*(?:nộp|chót)|deadline|nộp\s*trước|gia\s*hạn|\b\d{1,2}[:h]\d{0,2}\b|\b\d{1,2}\/\d{1,2}\b/i;
-const ACTION_SCORE_RE = /\b(?:nộp|chuẩn\s*bị|hoàn\s*thành|đọc|viết|chụp\s*ảnh|làm\s*bài|đăng\s*ký|mang\s*theo|đến\s*phòng|kiểm\s*tra|thiết\s*kế|nén\s*file|gửi\s*bài)\b/i;
+const ACTION_SCORE_RE = /(?<![\p{L}\p{N}])(?:nộp|chuẩn\s*bị|hoàn\s*thành|đọc|viết|chụp\s*ảnh|làm\s*bài|đăng\s*ký|mang\s*theo|đến\s*phòng|kiểm\s*tra|thiết\s*kế|nén\s*file|gửi\s*bài|upload|đăng\s*tải)(?![\p{L}\p{N}])/iu;
 const CONTEXT_SCORE_RE = /\b(?:môn|học\s*phần|phòng\s*[A-Z]\d|teams|ehust|gmail|zalo|pdf|zip|slide|lab|báo\s*cáo|đồ\s*án)\b/i;
 const NOTE_SCORE_RE = /\b(?:lưu\s*ý|chú\s*ý|bắt\s*buộc|không\s*nhận\s*muộn|trừ\s*điểm|quy\s*cách)\b/i;
 
@@ -56,51 +56,12 @@ function truncateWords(text: string, maxWords = 92): string {
   return `${words.slice(0, maxWords).join(' ').replace(/[,;:\s]+$/, '')}…`;
 }
 
-function cleanActionClause(sentence: string, defaultVerb: string): string {
-  const trimmed = sentence.replace(/^[-•*\d.)\s]+/, '').trim();
-  const verbStart = /^(?:Nộp|Chuẩn bị|Hoàn thành|Đọc|Viết|Chụp|Làm|Đăng ký|Mang|Đến|Kiểm tra|Thiết kế|Gửi|Lưu ý|Cập nhật|Ôn tập)\b/i;
-  if (verbStart.test(trimmed)) {
-    const first = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
-    return truncateWords(first, 26);
-  }
-  const lowered = trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
-  return truncateWords(`${defaultVerb} ${lowered}`, 26);
-}
-
-function extractActionItems(sentences: string[], fullText: string): string[] {
-  const items: string[] = [];
-  const pushUnique = (item: string) => {
-    const clean = item.trim().replace(/[.;,\s]+$/, '') + '.';
-    if (clean.length < 8) return;
-    if (!items.some(existing => existing.toLowerCase() === clean.toLowerCase())) {
-      items.push(clean);
-    }
-  };
-
-  // 1. Room change action
-  const roomMatch = fullText.match(/(?:đổi\s*(?:phòng|lớp)[^.!?\n]*?(?:sang|tới|thành)\s*([A-Z]\d[\w-]*|\S+))/i);
-  if (roomMatch) {
-    pushUnique(`Đến phòng ${roomMatch[1].replace(/[.,;]+$/, '')} theo thông báo đổi phòng mới`);
-  }
-
-  // 2. Scan sentences for concrete action clauses
-  for (const s of sentences) {
-    if (items.length >= 3) break;
-    if (/(?:nộp|gửi\s*bài|upload|đăng\s*tải)/i.test(s)) {
-      const m = s.match(/(?:nộp|gửi\s*bài|upload)[^.!?\n]{4,110}/i);
-      if (m) pushUnique(cleanActionClause(m[0], 'Nộp'));
-    } else if (/(?:chuẩn\s*bị|đọc|viết|thiết\s*kế|hoàn\s*thành|làm\s*bài|chụp\s*ảnh|kiểm\s*tra|mang\s*theo|đăng\s*ký|ôn\s*tập)/i.test(s)) {
-      const m = s.match(/(?:chuẩn\s*bị|đọc|viết|thiết\s*kế|hoàn\s*thành|làm\s*bài|chụp\s*ảnh|kiểm\s*tra|mang\s*theo|đăng\s*ký|ôn\s*tập)[^.!?\n]{4,110}/i);
-      if (m) pushUnique(cleanActionClause(m[0], 'Chuẩn bị'));
-    } else if (NOTE_SCORE_RE.test(s) && items.length < 3) {
-      pushUnique(cleanActionClause(s, 'Lưu ý'));
-    }
-  }
-
-  if (!items.length) {
-    return ['Tin tham khảo — không yêu cầu nộp bài'];
-  }
-  return items.slice(0, 3);
+function extractActionItems(sentences: string[]): string[] {
+  // Keep the original wording so negation, conditions and room changes retain their meaning.
+  const items = [...new Set(sentences.filter(s =>
+    ACTION_SCORE_RE.test(s) || URGENT_SCORE_RE.test(s) || NOTE_SCORE_RE.test(s),
+  ))].slice(0, 3);
+  return items.length ? items : ['Tin tham khảo — không yêu cầu nộp bài'];
 }
 
 export function summarizeNoticeLocal(notice: Notice): NoticeSummary {
@@ -153,7 +114,7 @@ export function summarizeNoticeLocal(notice: Notice): NoticeSummary {
 
   return {
     summaryText: truncateWords(topTwo.join(' '), 90),
-    actionItems: extractActionItems(sentences, body),
+    actionItems: extractActionItems(sentences),
   };
 }
 

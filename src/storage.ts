@@ -15,6 +15,17 @@ export function isQuotaExceededError(error: unknown): boolean {
   );
 }
 
+function savedRecord<T extends { id: string }>(items: unknown[], fields: readonly (keyof T)[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item): item is T => {
+    if (!item || typeof item !== 'object' || !('id' in item) || typeof item.id !== 'string' || seen.has(item.id)) return false;
+    const record = item as Record<keyof T, unknown>;
+    if (!fields.every(key => typeof record[key] === 'string')) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
 export function hydrateStore(raw: unknown): Store {
   if (!raw || typeof raw !== 'object') return createStore();
   const data = raw as Record<string, unknown>;
@@ -33,14 +44,24 @@ export function hydrateStore(raw: unknown): Store {
   const onboarded = Boolean(data.onboarded);
   const mode: Store['mode'] = data.mode === 'custom' ? 'custom' : 'demo';
   const fallbackGranted = onboarded && mode === 'custom';
-  const notices = data.notices as Notice[];
+  const notices = savedRecord<Notice>(data.notices, ['tieu_de', 'noi_dung', 'thoi_gian_nhan', 'nguon'])
+    .filter(notice => SOURCES.includes(notice.nguon));
+  const taskFields = ['tieu_de', 'thoi_gian', 'thong_bao_goc_id'] as const;
+  const suggestions = savedRecord<Store['suggestions'][number]>(data.suggestions, taskFields);
+  const tasks = savedRecord<Store['tasks'][number]>(data.tasks, taskFields);
   const rawSources = (data.sources ?? data.sourceMeta) as Parameters<typeof syncSources>[2];
   const audioEnabled = typeof data.audioEnabled === 'boolean' ? data.audioEnabled : true;
-  const pendingConflicts = Array.isArray(data.pendingConflicts) ? data.pendingConflicts : [];
-  const conflictHistory = Array.isArray(data.conflictHistory) ? data.conflictHistory : [];
+  const conflictFields = ['taskId', 'oldDeadline', 'newDeadline', 'oldSnippet', 'newSnippet'] as const;
+  const pendingConflicts = Array.isArray(data.pendingConflicts)
+    ? savedRecord<Store['pendingConflicts'][number]>(data.pendingConflicts, conflictFields) : [];
+  const conflictHistory = Array.isArray(data.conflictHistory)
+    ? savedRecord<Store['conflictHistory'][number]>(data.conflictHistory, [...conflictFields, 'chosenDeadline', 'resolvedAt']) : [];
   const rawCache = data.summaryCache ?? data.summariesCache;
   const summaryCache = rawCache && typeof rawCache === 'object' && !Array.isArray(rawCache)
-    ? (rawCache as Store['summaryCache'])
+    ? Object.fromEntries(Object.entries(rawCache as Store['summaryCache']).filter(([, summary]) =>
+        typeof summary?.summaryText === 'string' && Array.isArray(summary.actionItems) &&
+        summary.actionItems.every(item => typeof item === 'string'),
+      ))
     : {};
   const clockOffset = typeof data.clockOffset === 'number' && Number.isFinite(data.clockOffset) ? data.clockOffset : 0;
   const createdAt = typeof data.createdAt === 'number' && Number.isFinite(data.createdAt) ? data.createdAt : Date.now();
@@ -53,11 +74,11 @@ export function hydrateStore(raw: unknown): Store {
     sources: syncSources(enabled, notices, rawSources, fallbackGranted),
     audioEnabled,
     notices,
-    suggestions: data.suggestions as Store['suggestions'],
-    tasks: data.tasks as Store['tasks'],
-    consumed: data.consumed as string[],
-    pendingConflicts: pendingConflicts as Store['pendingConflicts'],
-    conflictHistory: conflictHistory as Store['conflictHistory'],
+    suggestions,
+    tasks,
+    consumed: [...new Set(data.consumed.filter((id): id is string => typeof id === 'string'))],
+    pendingConflicts,
+    conflictHistory,
     summaryCache,
     clockOffset,
     createdAt,
@@ -76,6 +97,9 @@ export function pruneOldGeneralNotices(state: Store, nowMs: number = Date.now())
     ...state,
     notices,
     sources: syncSources(state.enabled, notices, state.sources),
+    summaryCache: Object.fromEntries(notices.flatMap(({ id }) =>
+      Object.hasOwn(state.summaryCache, id) ? [[id, state.summaryCache[id]]] : [],
+    )),
   };
 }
 

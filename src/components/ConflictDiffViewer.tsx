@@ -24,15 +24,13 @@ export function formatDeadlineDelta(oldDeadline: string, newDeadline: string): {
   }
   const diffMs = newMs - oldMs;
   const isEarlier = diffMs < 0;
-  const absHours = Math.max(1, Math.round(Math.abs(diffMs) / 3600000));
-  const days = Math.floor(absHours / 24);
-  const remHours = absHours % 24;
-  const span =
-    days > 0
-      ? remHours > 0
-        ? `${days} ngày ${remHours} giờ`
-        : `${days} ngày`
-      : `${absHours} giờ`;
+  if (diffMs === 0) return { label: 'Cùng hạn nộp', isEarlier: false };
+  const minutes = Math.floor(Math.abs(diffMs) / 60000);
+  const span = [
+    minutes >= 1440 && `${Math.floor(minutes / 1440)} ngày`,
+    minutes % 1440 >= 60 && `${Math.floor(minutes % 1440 / 60)} giờ`,
+    minutes % 60 > 0 && `${minutes % 60} phút`,
+  ].filter(Boolean).join(' ') || 'dưới 1 phút';
   return {
     label: isEarlier ? `Sớm hơn ${span}` : `Lùi thêm +${span}`,
     isEarlier,

@@ -68,11 +68,11 @@ function toVnIso(year: number, month: number, day: number, hour: number, minute:
 }
 
 function extractTime(segment: string): { hour: number; minute: number; text: string } | null {
-  const re = /\b(\d{1,2})\s*(?::|h|giờ)\s*(\d{2})?\s*(phút)?\s*(sáng|trưa|chiều|tối|đêm|am|pm)?\b/i;
+  const re = /(?<![\p{L}\p{N}-])(\d{1,2})\s*(?::\s*(\d{2})|(?:h|giờ)(?:\s*(\d{2}))?)(?![\p{L}\p{N}])(?:\s*phút)?(?:\s*(sáng|trưa|chiều|tối|đêm|am|pm)(?!\p{L}))?/iu;
   const match = segment.match(re);
   if (!match) return null;
   let hour = Number(match[1]);
-  const minute = match[2] ? Number(match[2]) : 0;
+  const minute = Number(match[2] ?? match[3] ?? 0);
   const period = (match[4] || '').toLowerCase();
   if (hour > 23 || minute > 59) return null;
   if ((period === 'chiều' || period === 'tối' || period === 'đêm' || period === 'pm') && hour >= 1 && hour < 12) {
@@ -88,7 +88,7 @@ function extractDate(segment: string, nowMs: number): { year: number; month: num
 
   // 1. DD/MM/YYYY, DD-MM-YYYY, DD/MM, or "ngày DD tháng MM (năm YYYY)"
   const explicit =
-    segment.match(/(?:ngày\s*)?(\d{1,2})\s*[/-]\s*(\d{1,2})(?:\s*[/-]\s*(\d{2,4}))?\b/i) ||
+    segment.match(/(?<![\p{L}\p{N}-])(?:ngày\s*)?(\d{1,2})\s*[/-]\s*(\d{1,2})(?:\s*[/-]\s*(\d{2,4}))?(?![\p{L}\p{N}/-])/iu) ||
     segment.match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})(?:\s*năm\s*(\d{4}))?\b/i);
   if (explicit) {
     const day = Number(explicit[1]);

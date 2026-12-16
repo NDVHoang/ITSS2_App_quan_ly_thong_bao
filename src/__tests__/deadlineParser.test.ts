@@ -73,6 +73,18 @@ describe('deadlineParser & urgency detection', () => {
     expect(result.extractedDueDate).toBeNull();
   });
 
+  it.each([
+    ['Deadline bài tập tuần 8: 18h thứ 5 tuần này', '2026-11-19T18:00:00+07:00'],
+    ['Deadline Lab 3, môn IT4409, phòng D3-301: 18h30 thứ 5 tuần sau', '2026-11-26T18:30:00+07:00'],
+    ['Bài tập nhóm, hạn nộp: 18:00 ngày mai', '2026-11-18T18:00:00+07:00'],
+    ['Deadline bài tập tuần 8: thứ 5 tuần này', null],
+    ['Deadline bài tập lúc 18: ngày mai', null],
+  ])('does not treat contextual numbers or incomplete times as deadlines: %s', (noi_dung, dueDate) => {
+    expect(parseDeadline({ noi_dung, now: NOW })).toMatchObject({
+      isAssignment: true, extractedDueDate: dueDate, isAmbiguous: dueDate === null,
+    });
+  });
+
   it('detects expanded urgent keywords and imminent < 2h class changes as CRITICAL', () => {
     const at1340 = Date.parse('2026-12-10T13:40:00+07:00');
     for (const text of ['Đổi phòng sang D5', 'Đổi lớp sang B1-201', 'Đổi giờ sang 9h', 'Hủy học sáng nay', 'Nghỉ học đột xuất', 'Thi đột xuất']) {

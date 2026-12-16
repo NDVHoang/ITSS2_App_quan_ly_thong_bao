@@ -69,6 +69,13 @@ describe('summarizer local engine', () => {
     expect(res.actionItems).toEqual(['Tin tham khảo — không yêu cầu nộp bài']);
   });
 
+  it('preserves negation and conditions in extracted actions', () => {
+    const notice = { ...sampleFixtures[0], id: 'custom-conditions', noi_dung: 'Không nộp bài qua Teams. Chỉ gửi bài qua eHust nếu giảng viên yêu cầu.' };
+    expect(summarizeNoticeLocal(notice).actionItems).toEqual([
+      'Không nộp bài qua Teams.', 'Chỉ gửi bài qua eHust nếu giảng viên yêu cầu.',
+    ]);
+  });
+
   it('summarizes a batch locally in < 50ms', () => {
     const t0 = performance.now();
     const batch = summarizeBatchLocal(sampleFixtures);

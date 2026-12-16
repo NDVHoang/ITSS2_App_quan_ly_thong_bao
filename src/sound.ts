@@ -25,9 +25,8 @@ function getOrCreateContext(): AudioContext | null {
 export async function unlockAudio(): Promise<boolean> {
   const ctx = getOrCreateContext();
   if (!ctx) return false;
-  if (ctx.state === 'running') return true;
   try {
-    await ctx.resume();
+    if (ctx.state !== 'running') await ctx.resume();
     return ctx.state === 'running';
   } catch {
     return false;

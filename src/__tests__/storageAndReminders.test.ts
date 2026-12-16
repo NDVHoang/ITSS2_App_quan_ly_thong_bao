@@ -71,6 +71,15 @@ describe('StorageService, reminders (max 2), and ConflictDiffViewer helpers', ()
     expect(store.sources.Teams.isEnabled).toBe(true);
   });
 
+  it('recovers valid records instead of losing the session when saved arrays are partially corrupt', () => {
+    const task = makeTask();
+    const store = hydrateStore({ ...createStore(), onboarded: true, audioEnabled: false,
+      notices: [null], tasks: [null, task, task, { id: 'broken', thoi_gian: 42 }],
+      summaryCache: { broken: { summaryText: 'Tin', actionItems: null } },
+    });
+    expect(store).toMatchObject({ onboarded: true, audioEnabled: false, tasks: [task], notices: [], summaryCache: {} });
+  });
+
   it('prunes > 30-day general notices on QuotaExceededError and retries save', () => {
     const oldGeneral: Notice = { id: 'old-g', nguon: 'Zalo', nguoi_gui: '', tieu_de: 'Cũ', noi_dung: 'Tin cũ', thoi_gian_nhan: new Date(NOW - 40 * 86400000).toISOString(), da_doc: true, loai: 'thong_bao_chung', khan: false };
     const oldUrgent: Notice = { ...oldGeneral, id: 'old-u', loai: 'thay_doi_lich', khan: true };
@@ -97,6 +106,7 @@ describe('StorageService, reminders (max 2), and ConflictDiffViewer helpers', ()
   it('computes deadline delta labels and highlights deadline phrases', () => {
     expect(formatDeadlineDelta('2026-12-17T23:59:00+07:00', '2026-12-17T18:59:00+07:00')).toEqual({ label: 'Sớm hơn 5 giờ', isEarlier: true });
     expect(formatDeadlineDelta('2026-12-17T18:00:00+07:00', '2026-12-19T18:00:00+07:00')).toEqual({ label: 'Lùi thêm +2 ngày', isEarlier: false });
+    expect(formatDeadlineDelta('2026-12-17T23:59:00+07:00', '2026-12-17T22:29:00+07:00')).toEqual({ label: 'Sớm hơn 1 giờ 30 phút', isEarlier: true });
     const marks = highlightDeadlineSegments('Nộp trước 23:59 ngày 17/12/2026').filter(s => s.highlight);
     expect(marks.length).toBeGreaterThanOrEqual(1);
   });
