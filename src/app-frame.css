@@ -84,7 +84,10 @@ main { padding: 25px 19px 8px; min-height: 100%; outline: none; }
 .page-heading h1 { font-size: 26px; }
 .page-heading { display: block; }
 .task-main strong { font-size: 12px; }
-.task-due { font-size: 9px; }
+.task-due { font-size: 11px; }
+.task-due.overdue { color: #993d22; }
+.task-due.overdue span { font-weight: 700; }
+.reminder-row small { color: #475e41; font-size: 11px; }
 .sort-label { white-space: nowrap; }
 .suggestion-card > p { color: #829374; }
 .notification-item p { color: #8b9a7e; }

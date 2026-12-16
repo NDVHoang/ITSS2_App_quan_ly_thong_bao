@@ -24,6 +24,12 @@ Sau khi giữ hoặc đổi hạn ở task 6, mở **Chi tiết nhiệm vụ →
 
 Xem [bằng chứng T15–T16 và cách chạy lại](artifacts/DECISION_HISTORY.md).
 
+### Quản lý nhiệm vụ
+
+Mở **Nhiệm vụ đã lưu** để xem hạn gần nhất và nhãn **Quá hạn**. Việc đã hủy vẫn xem được trong **Tất cả**. Khi tải lại, ứng dụng kiểm tra ngay các lượt đến giờ và bỏ qua lượt đã phát hoặc nhiệm vụ đã hết hạn.
+
+Xem [kết quả T17–T20](artifacts/TASK_MANAGEMENT.md) và [nhật ký theo ID nhiệm vụ](artifacts/task-management.csv).
+
 ### Chạy kiểm tra từ PowerShell
 
 ```powershell

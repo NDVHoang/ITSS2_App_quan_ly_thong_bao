@@ -24,8 +24,11 @@ function Badge({nguon}: {nguon: Source}) { return <span className="source-badge"
 function SectionTitle({icon: Icon, tieu_de, count, children}: {icon: LucideIcon; tieu_de: string; count?: number; children?: React.ReactNode}) { return <div className="section-title"><div><Icon size={19}/><h2>{tieu_de}</h2>{count !== undefined && <span className="count">{count}</span>}</div>{children}</div>; }
 function Empty({children}: {children: React.ReactNode}) { return <div className="empty"><CircleCheck size={28}/><p>{children}</p></div>; }
 function App() {
-  const [data, setData] = useState<Store>(loadStore);
-  const [route, setRoute] = useState(() => location.hash.slice(1) || (loadStore().onboarded ? '/s02' : '/s01'));
+  const [data, setData] = useState<Store>(() => {
+    const saved = loadStore();
+    return fireReminders(saved, Date.now() + saved.clockOffset);
+  });
+  const [route, setRoute] = useState(() => location.hash.slice(1) || (data.onboarded ? '/s02' : '/s01'));
   const [customOpen, setCustomOpen] = useState(false);
   const [conflictId, setConflictId] = useState<string | null>(null);
   const [soundError, setSoundError] = useState('');
@@ -174,19 +177,39 @@ function Home({data,onSuggestion,onTask,onComplete,onRead,onOpenAll}: {data: Sto
   const suggestionsRef = useRef<HTMLDetailsElement>(null);
   const [taskFilter,setTaskFilter] = useState('all');
   const unread = data.notices.filter(n=>n.khan && !n.da_doc);
-  const reminders = data.tasks.filter(t=>t.trang_thai!=='da_huy' && !t.completed && Date.now()+data.clockOffset < epoch(t.thoi_gian) && t.notifiedFor === reminderKey(t));
-  const tasks = sortedTasks(data.tasks).filter(t=>taskFilter === 'all' || (taskFilter === 'done' ? t.completed : !t.completed));
   const now = Date.now()+data.clockOffset;
+  const ordered = sortedTasks(data.tasks);
+  const reminders = ordered.filter(t => t.trang_thai !== 'da_huy' && !t.completed &&
+    now < epoch(t.thoi_gian) && t.notifiedFor === reminderKey(t));
+  const tasks = ordered.filter(t => taskFilter === 'all' ||
+    (t.trang_thai !== 'da_huy' && (taskFilter === 'done' ? t.completed : !t.completed)));
   return <>
   <div className="overview-stats"><div><span className="stat-icon green"><ListTodo size={21}/></span><div><strong>{data.tasks.filter(t=>t.trang_thai!=='da_huy' && !t.completed).length}</strong><span>Việc cần làm</span></div></div><button className="pending-stat" aria-controls="pending-suggestions" onClick={() => { const section = suggestionsRef.current; if (section) { section.open = true; section.querySelector('summary')?.focus({preventScroll:true}); section.scrollIntoView({block:'start', behavior:'instant'}); } }}><span className="stat-icon amber"><Sparkles size={21}/></span><div><strong>{data.suggestions.length.toString().padStart(2,'0')}</strong><span>Chờ bạn xác nhận</span></div></button><div><span className="stat-icon coral"><BellRing size={21}/></span><div><strong>{unread.length.toString().padStart(2,'0')}</strong><span>Cảnh báo chưa đọc</span></div></div><div className="source-stat"><span className="live-dot"/><div><strong>{data.enabled.length} nguồn đang bật</strong><span>{data.enabled.join(' · ') || 'Chưa bật nguồn nào'}</span></div></div></div>
   <details id="pending-suggestions" ref={suggestionsRef} className="suggestions-disclosure" ><summary><Sparkles size={18}/><span>Chờ xác nhận</span>{' '}<span className="pending-count">{data.suggestions.length}</span></summary><section className="section-block">{data.suggestions.length ? <div className="suggestion-list">{data.suggestions.map(s=>{const n=data.notices.find(n=>n.id===s.thong_bao_goc_id);return <button className="suggestion-card" key={s.id} onClick={()=>onSuggestion(s.id)}><div className="suggestion-top"><span className="course-label">{s.mon_hoc}</span>{n&&<Badge nguon={n.nguon}/>}</div><h3>{s.tieu_de}</h3><p>{s.requirements}</p>{s.dia_diem && <small>{s.dia_diem}</small>}{s.thay_doi?.map((c,i)=><small className="change-history" key={i}>{c.gia_tri_cu} → {c.gia_tri_moi}</small>)}<div className="suggestion-bottom"><span className={s.thoi_gian ? '' : 'needs-date'}><Clock3 size={14}/>{s.thoi_gian ? `Hạn ${formatDate(s.thoi_gian)}` : 'Cần bổ sung hạn nộp'}</span><span className="review-link">Kiểm tra<ArrowRight size={15}/></span></div></button>})}</div>:<Empty>Bạn đã xem hết đề xuất. Việc đã lưu nằm ngay bên dưới.</Empty>}</section>
   </details>
-  {reminders.length > 0 && <section className="reminder-panel" role="alert" aria-label="Lời nhắc trước hạn"><SectionTitle icon={BellRing} tieu_de="Đến giờ nhắc bạn" count={reminders.length}/>{reminders.map(t=><button className="reminder-row" key={t.id} onClick={()=>onTask(t.id)}><Bell size={20}/><span><strong>{t.tieu_de}</strong><small>{now >= epoch(t.thoi_gian) ? 'Đã đến hạn nộp' : `Nhắc trước ${t.nhac_truoc_gio === 24 ? '1 ngày' : `${t.nhac_truoc_gio} giờ`}`} · Lượt {t.reminderDeliveries?.filter(d=>d.key===reminderKey(t)).at(-1)?.round || 1}/{t.repeatReminder ? 2 : 1} · Hạn {formatDate(t.thoi_gian)}</small></span><ChevronRight size={18}/></button>)}</section>}
+  {reminders.length > 0 && <section className="reminder-panel" role="alert" aria-label="Lời nhắc trước hạn"><SectionTitle icon={BellRing} tieu_de="Đến giờ nhắc bạn" count={reminders.length}/>{reminders.map(t => <ReminderRow key={t.id} task={t} onTask={onTask}/>)}</section>}
 
-  <div className="dashboard-columns"><div className="primary-column"><details className="tasks-disclosure"><summary>Nhiệm vụ đã lưu · {data.tasks.length}</summary><section className="section-block"><SectionTitle icon={ListTodo} tieu_de="Nhiệm vụ đã lưu" count={data.tasks.length}/><div className="task-toolbar"><div className="tabs" aria-label="Lọc nhiệm vụ">{[['all','Tất cả'],['active','Cần làm'],['done','Hoàn thành']].map(([key,label])=><button className={taskFilter===key?'selected':''} aria-pressed={taskFilter===key} key={key} onClick={()=>setTaskFilter(key)}>{label}</button>)}</div><span className="sort-label"><Clock3 size={13}/>Hạn gần nhất</span></div><div className="panel task-list">{tasks.length ? tasks.map(t=><div className={`task-row ${t.completed?'completed':''}`} key={t.id}><button className="check-task" disabled={t.trang_thai==='da_huy'} aria-label={`${t.completed ? 'Đánh dấu chưa hoàn thành' : 'Hoàn thành nhanh'}: ${t.tieu_de}`} onClick={()=>onComplete(t.id)}>{t.completed?<CircleCheck size={23}/>:<Circle size={23}/>}</button><button className="task-main" onClick={()=>onTask(t.id)}><span className="task-course">{t.mon_hoc}</span><strong>{t.tieu_de}</strong><span className={`task-due ${epoch(t.thoi_gian)<now&&!t.completed?'overdue':''}`}><Clock3 size={13}/>{formatDate(t.thoi_gian)}{t.trang_thai==='da_huy'&&<span>Đã hủy</span>}{t.completed&&<span className="completed-label">Đã hoàn thành</span>}</span></button><button className="icon-button" aria-label={`Xem chi tiết: ${t.tieu_de}`} onClick={()=>onTask(t.id)}><ChevronRight size={19}/></button></div>):<Empty>{data.tasks.length ? 'Chưa có nhiệm vụ trong mục này.' : 'Chưa có nhiệm vụ nào. Xác nhận một đề xuất để bắt đầu.'}</Empty>}</div></section>
+  <div className="dashboard-columns"><div className="primary-column"><details className="tasks-disclosure"><summary>Nhiệm vụ đã lưu · {data.tasks.length}</summary><section className="section-block"><SectionTitle icon={ListTodo} tieu_de="Nhiệm vụ đã lưu" count={data.tasks.length}/><div className="task-toolbar"><div className="tabs" aria-label="Lọc nhiệm vụ">{[['all','Tất cả'],['active','Cần làm'],['done','Hoàn thành']].map(([key,label])=><button className={taskFilter===key?'selected':''} aria-pressed={taskFilter===key} key={key} onClick={()=>setTaskFilter(key)}>{label}</button>)}</div><span className="sort-label"><Clock3 size={13}/>Hạn gần nhất</span></div><div className="panel task-list">{tasks.length ? tasks.map(t => {
+    const overdue = !t.completed && t.trang_thai !== 'da_huy' && epoch(t.thoi_gian) <= now;
+    return <div className={`task-row ${t.completed?'completed':''}`} key={t.id}><button className="check-task" disabled={t.trang_thai==='da_huy'} aria-label={`${t.completed ? 'Đánh dấu chưa hoàn thành' : 'Hoàn thành nhanh'}: ${t.tieu_de}`} onClick={()=>onComplete(t.id)}>{t.completed?<CircleCheck size={23}/>:<Circle size={23}/>}</button><button className="task-main" onClick={()=>onTask(t.id)}><span className="task-course">{t.mon_hoc}</span><strong>{t.tieu_de}</strong><span className={`task-due ${overdue?'overdue':''}`}><Clock3 size={13}/>{formatDate(t.thoi_gian)}{overdue && <span>Quá hạn</span>}{t.trang_thai==='da_huy'&&<span>Đã hủy</span>}{t.completed&&<span className="completed-label">Đã hoàn thành</span>}</span></button><button className="icon-button" aria-label={`Xem chi tiết: ${t.tieu_de}`} onClick={()=>onTask(t.id)}><ChevronRight size={19}/></button></div>;
+  }):<Empty>{data.tasks.length ? 'Chưa có nhiệm vụ trong mục này.' : 'Chưa có nhiệm vụ nào. Xác nhận một đề xuất để bắt đầu.'}</Empty>}</div></section>
   </details><div className="gentle-note"><span><BookOpen size={25}/></span><p>Mỗi việc nhỏ được ghi lại,<br/><strong>là một điều bớt phải nhớ.</strong></p><span className="gentle-decoration" aria-hidden="true">✳</span></div></div>
   <aside className="notifications-column"><NotificationFeed data={data} preview onRead={onRead} onOpenAll={onOpenAll}/></aside></div></>;
 }
+function ReminderRow({task, onTask}: {task:Task; onTask:(id:string)=>void}) {
+  const key = reminderKey(task);
+  const delivery = task.reminderDeliveries?.filter(d => d.key === key).at(-1);
+  const scheduled = delivery ? epoch(delivery.scheduledAt) : reminderTime(task);
+  const minutes = Math.round((epoch(task.thoi_gian) - scheduled) / 60000);
+  const lead = minutes === 1440 ? '1 ngày' : minutes % 60 === 0 ? `${minutes / 60} giờ` : `${minutes} phút`;
+  const round = delivery?.round ?? 1;
+  return <button className="reminder-row" onClick={() => onTask(task.id)}>
+    <Bell size={20}/><span><strong>{task.tieu_de}</strong>
+      <small>Nhắc trước {lead} · Lượt {round}/{task.repeatReminder || round === 2 ? 2 : 1} · Hạn {formatDate(task.thoi_gian)}</small>
+    </span><ChevronRight size={18}/>
+  </button>;
+}
+
 function NotificationFeed({data,preview=false,initialOpen=null,onRead,onOpenAll}: {data:Store; preview?:boolean; initialOpen?:string|null; onRead:(id:string)=>void; onOpenAll:(id?:string)=>void}) {
   const [open,setOpen] = useState<string|null>(initialOpen);
   const [summaryOpen,setSummaryOpen] = useState(false);
