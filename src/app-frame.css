@@ -18,7 +18,7 @@
 .demo-stage {
   min-height: 100dvh; display: flex; align-items: center; justify-content: center;
   gap: clamp(65px, 8vw, 140px); padding: 30px;
-  background: radial-gradient(ellipse at 68% 50%, #dce6d7 0%, #edf0e8 48%, #f3f3eb 100%);
+  background: #edf0e8;
 }
 .presenter-tools { width: 315px; flex-shrink: 0; }
 .presentation { width: 100%; }
@@ -315,20 +315,31 @@ footer span { font-size: 8px; }
 .notifications .notification-foot,
 .notifications .summary-hint,
 .notifications .summary-item-text small { color: #52634e; font-size: 11px; }
-.bottom-nav a { color: #52634e; }
+.bottom-nav a { color: #52634e; font-size: 11px; }
+.bottom-nav a.active { background: #e4efdf; }
+.topbar .audio-toggle-btn { width: 44px; height: 44px; }
+.setup > .page-intro { font-size: 12px; }
+.expanded-notice, .task-main-wrap, .suggestion-card { overflow-wrap: anywhere; }
 
-.notifications { padding: 12px 16px 0; }
-.notifications .section-title { margin-bottom: 4px; gap: 8px; }
-.notifications .section-title h2 { font-size: 13px; }
-.notifications .section-title .button { min-height: 32px; padding: 4px 6px; }
+.notifications { padding: 14px 14px 0; }
+.notifications .section-title { margin-bottom: 6px; gap: 8px; }
+.notifications .section-title h2 { font-size: 16px; }
+.notifications .section-title .button { min-height: 44px; padding: 4px 6px; }
 .notifications .notification-source { margin-bottom: 3px; }
 .notifications .notice-status { margin-top: 5px; }
 
 .app-scroll { scroll-padding-bottom: 64px; }
 .notification-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 10px 0 6px; }
 .notification-controls label { display: grid; gap: 4px; min-width: 0; color: #45594a; font-size: 11px; }
-.notification-controls select { width: 100%; min-width: 0; min-height: 36px; padding: 6px 8px; border: 1px solid #bccdbf; border-radius: 6px; background: #fff; color: #253c35; font: inherit; }
+.notification-controls select { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid #bccdbf; border-radius: 8px; background: #fff; color: #253c35; font: inherit; }
 .notification-controls select:focus-visible { outline: 3px solid #246652; outline-offset: 2px; }
 .notification-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 52px 12px 0; }
 .notification-pagination > span { color: #45594a; font-size: 11px; text-align: center; }
-.notification-pagination .button { min-height: 36px; padding: 6px 10px; }
+.notification-pagination .button { min-height: 44px; padding: 6px 10px; }
+.phone-simulation .button svg, .simulation-actions .button svg { flex-shrink: 0; }
+.presentation > p, .presentation-foot, .device-caption, .device-hint { color: #52634e; }
+@media (min-width: 761px) and (max-height: 950px) {
+  .demo-stage { align-items: flex-start; }
+  .presentation-kicker { margin-top: 24px; }
+  .presentation-art { display: none; }
+}
