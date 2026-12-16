@@ -30,6 +30,10 @@ Mở **Nhiệm vụ đã lưu** để xem hạn gần nhất và nhãn **Quá h�
 
 Xem [kết quả T17–T20](artifacts/TASK_MANAGEMENT.md) và [nhật ký theo ID nhiệm vụ](artifacts/task-management.csv).
 
+### Kiểm thử API và các luồng chính
+
+[Báo cáo T21–T22](artifacts/API_WORKFLOWS.md) so sánh bản đến hết 14/12/2026 với bản đã bổ sung hồi quy cho quyết định đổi hạn. [Nhật ký từng ca](artifacts/t21-t22-results.csv) phân biệt lần chạy đầu, lần kiểm tra lặp và kết quả chốt.
+
 ### Chạy kiểm tra từ PowerShell
 
 ```powershell
