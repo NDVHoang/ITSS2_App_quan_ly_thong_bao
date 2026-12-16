@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { deadlineIn, extractAssignment } from '../src/extraction';
-import { createStore, startDemo, receive, receiveClassified, saveTask, resolveConflict, fireReminders, reminderSchedule, reminderTime, reminderKey, pendingReminders, epoch, lastReceived, sourceTime, updateTask, loadStore, STORAGE_KEY } from '../src/model';
+import { createStore, startDemo, receive, receiveClassified, saveTask, resolveConflict, decisionHistory, fireReminders, reminderSchedule, reminderTime, reminderKey, pendingReminders, epoch, lastReceived, sourceTime, updateTask, loadStore, STORAGE_KEY } from '../src/model';
 import type { Notice, Store } from '../src/model';
 
 const received = '2030-01-01T10:00:00+07:00';
@@ -88,6 +88,35 @@ test('Mâu thuẫn: chờ lựa chọn, giữ cũ, chống tin lặp và cùng t
   expect(receive(state,[{...changed,id:'duplicate-again'}]).conflicts).toHaveLength(1);
   const equivalent=notice('same','Môn Toán: Bài tập 03, hạn nộp 2030-01-03T16:00:00Z.');
   expect(receive(initial,[equivalent]).conflicts).toHaveLength(0);
+});
+
+test('Lịch sử chỉ ghi một lần cho lựa chọn trực tiếp, bỏ qua mục cũ và mục tự đóng', () => {
+  const state = receive(saved(), [
+    notice('change-1','Môn Toán: Bài tập 03, hạn nộp 23h ngày 04/01/2030.'),
+    notice('change-2','Môn Toán: Bài tập 03, hạn nộp 23h ngày 05/01/2030.'),
+  ]);
+  const id = state.conflicts[0].id;
+  const taskId = state.tasks[0].id;
+  expect(decisionHistory(state.conflicts,taskId)).toEqual([]);
+  const accepted = resolveConflict(state,id,true,now);
+  expect(resolveConflict(accepted,id,false,now+1)).toBe(accepted);
+  expect(resolveConflict(accepted,id,true,now+2)).toBe(accepted);
+  expect(decisionHistory(accepted.conflicts,taskId)).toMatchObject([{noticeId:'change-1',status:'accepted'}]);
+  expect(decisionHistory(accepted.conflicts,'task-other')).toEqual([]);
+  expect(decisionHistory([{...state.conflicts[0],status:'accepted'}],taskId)).toEqual([]);
+});
+
+test('Quyết định trên đề xuất theo đúng ID nhiệm vụ khi lưu', () => {
+  const initial = startDemo({...createStore(),createdAt:now},'demo',['Teams']);
+  const suggestion = initial.suggestions[0];
+  const pending = receiveClassified(initial, notice('change','Hạn mới'), {
+    id:suggestion.id, field:'thoi_gian', value:'2030-01-06T23:00:00+07:00',
+  });
+  const kept = resolveConflict(pending,pending.conflicts[0].id,false,now);
+  const state = saveTask(kept,{...suggestion,thoi_gian:deadline},false,now);
+  expect(decisionHistory(state.conflicts,state.tasks[0].id)).toMatchObject([{
+    taskId:'task-web-assignment', oldDeadlineNoticeId:'web-assignment', noticeId:'change',status:'kept',
+  }]);
 });
 
 test('Chấp nhận hạn mới đổi phiên, tính lại nhắc; hạn thiếu giờ và mâu thuẫn lỗi thời không ghi đè',()=>{

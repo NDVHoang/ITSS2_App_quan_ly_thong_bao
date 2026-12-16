@@ -9,7 +9,10 @@ export function epoch(value: string): number {
   if (zone && zone !== 'Z' && (+zone.slice(1, 3) > 23 || +zone.slice(4) > 59)) return NaN;
   return Date.parse(value + (zone ? '' : '+07:00'));
 }
-export function inputDate(ms: number) { return Number.isFinite(ms) ? new Date(ms + 7 * 3600000).toISOString().slice(0, 16) : ''; }
+export function ictTimestamp(ms: number) {
+  return new Date(ms + 7 * 3600000).toISOString().replace('Z', '+07:00');
+}
+export function inputDate(ms: number) { return Number.isFinite(ms) ? ictTimestamp(ms).slice(0, 16) : ''; }
 export function formatDate(value: string | number) {
   const ms = typeof value === 'number' ? value : epoch(value);
   return Number.isFinite(ms) ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms) : 'Chưa xác định';

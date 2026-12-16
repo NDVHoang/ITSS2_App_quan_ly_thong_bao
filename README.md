@@ -18,7 +18,13 @@ Xem [báo cáo bàn giao và bằng chứng kiểm thử](artifacts/MVP_HANDOFF.
 | 6 | Sau khi lưu task, gửi tin tự nhập, chọn **Liên kết nhiệm vụ (nếu biết)**, nội dung `Hạn nộp mới: 23:00 06/01/2030.`. Mở **Hạn cần đối chiếu** để giữ cũ/nhận mới. Đóng hoặc Escape giữ nguyên hạn và mục chờ. Không liên kết ID thì chỉ ghép môn khớp và mã bài cụ thể khớp duy nhất. Hạn thiếu giờ chỉ cho giữ cũ và bổ sung qua Chỉnh sửa. |
 | 7 | Trong S03, bật **Nhắc lặp** (mặc định tắt), lưu. Mở `/?interview=1` rồi bấm **Tua đến giờ nhắc** hai lần: lượt đầu theo mốc chọn, lượt hai trước hạn 15 phút. Log được lưu theo task/phiên hạn/lượt; đổi hạn tạo phiên mới. Tắt lặp, hoàn thành, hủy hoặc quá hạn sẽ ngừng các lượt còn lại. |
 
-Chạy kiểm tra từ PowerShell:
+### Lịch sử quyết định
+
+Sau khi giữ hoặc đổi hạn ở task 6, mở **Chi tiết nhiệm vụ → Lịch sử quyết định → Xem hai tin đối chiếu**. Mỗi mục hiển thị lựa chọn, giờ xác nhận ICT, hạn trước đối chiếu, hạn đề xuất và hạn sau xác nhận. Quyết định gần nhất ở trên cùng. Nếu mất tin nguồn, ứng dụng vẫn hiển thị ID, hạn và trích đoạn đã lưu.
+
+Xem [bằng chứng T15–T16 và cách chạy lại](artifacts/DECISION_HISTORY.md).
+
+### Chạy kiểm tra từ PowerShell
 
 ```powershell
 npm.cmd run lint

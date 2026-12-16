@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { Store } from '../src/model';
-import { createStore, epoch, receive, saveTask } from '../src/model';
+import { createStore, decisionHistory, epoch, receive, saveTask } from '../src/model';
 import { extractAssignment } from '../src/extraction';
 
 const key='nhip-hoc-mvp-v2';
@@ -223,6 +223,98 @@ test('Mâu thuẫn qua tin tự nhập: đóng/giữ/nhận, nguồn và nguyên
   await expect(dialog.getByRole('button',{name:'Chấp nhận hạn mới',exact:true})).toBeDisabled();
   await page.keyboard.press('Escape');
   expect(epoch((await read(page)).tasks[0].thoi_gian)).toBe(epoch('2030-01-07T23:00+07:00'));
+});
+
+test('T15–T16 · Đổi rồi giữ hạn, xem đúng hai cặp tin sau F5 và khi mất nguồn', async ({page}, info) => {
+  await page.route('**/classify', route => route.abort());
+  await start(page, true);
+  const task = await newTask(page);
+  // Stable source IDs let reviewers reproduce the evidence on both viewports.
+  await page.evaluate(() => {
+    let sequence = 0;
+    Object.defineProperty(crypto, 'randomUUID', {value: () => `deadline-${++sequence}`});
+  });
+  const review = page.getByRole('button', {name:/^Đối chiếu:/});
+  const dialog = page.getByRole('dialog', {name:'Đối chiếu hạn nộp'});
+  await custom(page, 'Gia hạn lần một', 'Hạn nộp mới: 23:00 06/01/2030.', task.id, 'Gmail');
+  await review.click();
+  await dialog.getByText('Chấp nhận hạn mới').click();
+  await page.clock.fastForward(60000);
+  await custom(page, 'Đề xuất lần hai', 'Hạn nộp mới: 17:00 08/01/2030.', task.id, 'Zalo');
+  await review.click();
+  await dialog.getByText('Giữ hạn cũ').click();
+  const state = await read(page);
+  const entries = decisionHistory(state.conflicts, task.id);
+  const deadline = '2030-01-06T16:00:00.000Z';
+  expect(entries).toMatchObject([
+    {taskId:'task-web-assignment', oldDeadlineNoticeId:'custom-deadline-1', noticeId:'custom-deadline-2',
+      oldDeadline:deadline, newDeadline:'2030-01-08T10:00:00.000Z', resultingDeadline:deadline,
+      status:'kept', confirmedAt:'2030-01-01T10:01:00.000+07:00'},
+    {taskId:'task-web-assignment', oldDeadlineNoticeId:'web-assignment', noticeId:'custom-deadline-1',
+      oldDeadline:task.thoi_gian, newDeadline:deadline, resultingDeadline:deadline,
+      status:'accepted', confirmedAt:'2030-01-01T10:00:00.000+07:00'},
+  ]);
+  await page.goto(`/?interview=1#/s04/${task.id}`);
+  const history = page.getByRole('region', {name:'Lịch sử quyết định'});
+  const summaries = history.locator('summary');
+  await expect(summaries).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator('.detail-dates strong').first()).toContainText('23:00 06/01/2030');
+  await expect(summaries).toHaveCount(2);
+  await expect(summaries.first()).toContainText('Giữ hạn cũ');
+  await expect(summaries.first()).toContainText('10:01 01/01/2030 ICT');
+  await expect(summaries.last()).toContainText('Đổi sang hạn mới');
+  await expect(summaries.last()).toContainText('10:00 01/01/2030 ICT');
+  expect((await read(page)).tasks[0].thoi_gian).toBe(deadline);
+  expect((await read(page)).conflicts).toEqual(state.conflicts);
+  for (const [index, entry] of entries.entries()) {
+    await summaries.nth(index).click();
+    const pair = history.locator('details[open]');
+    for (const id of [entry.oldDeadlineNoticeId, entry.noticeId]) {
+      await expect(pair).toContainText('ID tin: ' + id);
+      await expect(pair).toContainText(state.notices.find(n => n.id === id)!.noi_dung);
+    }
+    await expect(pair).toContainText(index === 0 ? '17:00 08/01/2030' : '23:59 03/01/2030');
+    await expect(pair).toContainText('23:00 06/01/2030');
+    await expect(pair.getByRole('button')).toHaveCount(0);
+    await history.screenshot({path:info.outputPath(`decision-${entry.status}.png`)});
+    await summaries.nth(index).click();
+  }
+  await page.evaluate(k => {
+    const saved: Store = JSON.parse(localStorage.getItem(k)!);
+    saved.notices = saved.notices.filter(n => n.id !== 'custom-deadline-1');
+    localStorage.setItem(k, JSON.stringify(saved));
+  }, key);
+  await page.reload();
+  await summaries.first().click();
+  await summaries.last().click();
+  await expect(history.getByText('Không mở được tin nguồn.')).toHaveCount(2);
+  await expect(history.getByText('ID tin: custom-deadline-1')).toHaveCount(2);
+  await expect(history.getByText(/Trích đoạn đã lưu:.*23:00 06\/01\/2030/s)).toHaveCount(2);
+  await expect(history).toContainText('Đề xuất lần hai');
+  expect((await read(page)).conflicts).toEqual(state.conflicts);
+  expect((await read(page)).tasks[0].thoi_gian).toBe(deadline);
+  await summaries.last().click();
+  await history.screenshot({path:info.outputPath('decision-missing.png')});
+});
+
+test('T15–T16 · Dữ liệu cũ thiếu lịch sử vẫn mở đúng nhiệm vụ sau F5', async ({page}, info) => {
+  await start(page, true);
+  const task = await newTask(page);
+  await page.goto(`/?interview=1#/s04/${task.id}`);
+  await page.evaluate(k => {
+    const saved = JSON.parse(localStorage.getItem(k)!);
+    delete saved.conflicts;
+    localStorage.setItem(k, JSON.stringify(saved));
+  }, key);
+  await page.reload();
+  const history = page.getByRole('region', {name:'Lịch sử quyết định'});
+  await expect(history).toContainText('Chưa có quyết định nào.');
+  await expect(history.locator('summary')).toHaveCount(0);
+  await expect(page.locator('.detail-card')).toContainText(task.id);
+  await expect(page.locator('.detail-dates strong').first()).toContainText('23:59 03/01/2030');
+  expect((await read(page)).tasks[0].thoi_gian).toBe(task.thoi_gian);
+  await history.screenshot({path:info.outputPath('decision-empty.png')});
 });
 
 test('Đồng hồ demo: hai lượt, reload không nhắc lại, đổi hạn sau lượt đầu, tắt lặp/hoàn thành/hủy/quá hạn',async({page})=>{

@@ -2,7 +2,7 @@ export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust'] as const;
 export type Source = typeof SOURCES[number];
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
-import { epoch, inputDate, formatDate, timeOnly } from './dates';
+import { epoch, inputDate, formatDate, timeOnly, ictTimestamp } from './dates';
 import { assignmentCode, deadlineIn, normalize } from './extraction';
 import type { Assignment } from './extraction';
 export { epoch, inputDate, formatDate, timeOnly, sourceTime } from './dates';
@@ -10,7 +10,21 @@ export type Notice = ThongBao & { canh_bao_ai?: string; oldInfo?: string; newInf
 export type Suggestion = LichHen & { mon_hoc: string; requirements: string; deadlineExcerpt?: string; assignmentCode?: string; repeatReminder?: boolean; deadlineNoticeId?: string };
 export type Delivery = {key: string; round: number; scheduledAt: string; firedAt: string};
 export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string; deadlineVersion?: number; reminderDeliveries?: Delivery[]; reminderStoppedFor?: string };
-export type Conflict = {id: string; taskId: string; noticeId: string; oldDeadlineNoticeId?: string; oldDeadline: string; newDeadline: string; excerpt: string; status: 'pending' | 'kept' | 'accepted'};
+export type Conflict = {
+  id: string; taskId: string; noticeId: string; oldDeadlineNoticeId?: string;
+  oldDeadline: string; newDeadline: string; excerpt: string; status: 'pending' | 'kept' | 'accepted';
+  // Only an explicit choice has a timestamp. Older and automatically closed conflicts do not.
+  confirmedAt?: string; resultingDeadline?: string; previousExcerpt?: string;
+};
+export type Decision = Conflict & {
+  status: 'kept' | 'accepted'; confirmedAt: string; resultingDeadline: string; oldDeadlineNoticeId: string;
+};
+export function decisionHistory(conflicts: Conflict[], taskId: string): Decision[] {
+  return conflicts.filter((c): c is Decision =>
+    c.taskId === taskId && (c.status === 'kept' || c.status === 'accepted') &&
+    !!c.oldDeadlineNoticeId && !!c.confirmedAt && typeof c.resultingDeadline === 'string'
+  ).reverse();
+}
 export type Update = {id: string; field: 'dia_diem' | 'thoi_gian' | 'trang_thai'; value: string};
 export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; permissions: Source[]; soundEnabled: boolean; alertedIds: string[]; conflicts: Conflict[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
@@ -120,15 +134,35 @@ export function saveTask(state: Store, draft: Suggestion, edit: boolean, now: nu
   const confirmed = {...draft, tieu_de:draft.tieu_de.trim(), thoi_gian:new Date(epoch(draft.thoi_gian)).toISOString()};
   if (edit) return {...state, tasks:state.tasks.map(t => t.id === draft.id && t.trang_thai !== 'da_huy' ? updateTask(t, {...confirmed,thay_doi:t.thay_doi,deadlineNoticeId:t.deadlineNoticeId}) : t)};
   if (!state.suggestions.some(s => s.id === draft.id && s.thong_bao_goc_id === draft.thong_bao_goc_id && s.trang_thai !== 'da_huy') || state.consumed.includes(draft.thong_bao_goc_id) || state.tasks.some(t => t.thong_bao_goc_id === draft.thong_bao_goc_id)) return state;
-  return {...state, suggestions:state.suggestions.filter(s => s.id !== draft.id), consumed:[...new Set([...state.consumed, draft.thong_bao_goc_id])], tasks:[...state.tasks, {...confirmed, id:`task-${draft.thong_bao_goc_id}`, completed:false, trang_thai:'da_luu', deadlineVersion:0, reminderDeliveries:[]}]};
+  const taskId = `task-${draft.thong_bao_goc_id}`;
+  return {...state, suggestions:state.suggestions.filter(s => s.id !== draft.id), consumed:[...new Set([...state.consumed, draft.thong_bao_goc_id])],
+    conflicts:state.conflicts.map(c => c.taskId === draft.id ? {...c, taskId} : c),
+    tasks:[...state.tasks, {...confirmed, id:taskId, completed:false, trang_thai:'da_luu', deadlineVersion:0, reminderDeliveries:[]}]};
 }
 export function resolveConflict(state: Store, id: string, accept: boolean, now: number): Store {
   const conflict = state.conflicts.find(c => c.id === id && c.status === 'pending');
   if (!conflict) return state;
   const task = [...state.tasks, ...state.suggestions].find(t => t.id === conflict.taskId);
-  if (accept && (!task || epoch(task.thoi_gian) !== epoch(conflict.oldDeadline) || (task.trang_thai === 'da_huy' || (task as Task).completed || !Number.isFinite(epoch(conflict.newDeadline)) || epoch(conflict.newDeadline) <= now))) return state;
-  const update = <T extends Suggestion>(t:T):T => t.id !== conflict.taskId || !accept ? t : updateTask(t, {...t, thoi_gian:conflict.newDeadline, deadlineNoticeId:conflict.noticeId, thay_doi:[...(t.thay_doi || []), {thong_bao_id:conflict.noticeId, truong:'thoi_gian', gia_tri_cu:t.thoi_gian, gia_tri_moi:conflict.newDeadline, luc:new Date(now).toISOString()}]});
-  return {...state, tasks:state.tasks.map(update), suggestions:state.suggestions.map(update), conflicts:state.conflicts.map(c => c.id === id ? {...c, status:accept ? 'accepted' : 'kept'} : c.taskId === conflict.taskId && accept && c.status === 'pending' ? {...c,status:'kept'} : c)};
+  if (!task) return accept ? state : {...state, conflicts:state.conflicts.filter(c => c.id !== id)};
+  if (accept && (epoch(task.thoi_gian) !== epoch(conflict.oldDeadline) || task.trang_thai === 'da_huy' ||
+    (task as Task).completed || !Number.isFinite(epoch(conflict.newDeadline)) || epoch(conflict.newDeadline) <= now)) return state;
+
+  const oldDeadlineNoticeId = conflict.oldDeadlineNoticeId || task.deadlineNoticeId || task.thong_bao_goc_id;
+  const previous = state.notices.find(n => n.id === oldDeadlineNoticeId);
+  const decision: Decision = {
+    ...conflict, oldDeadlineNoticeId, status: accept ? 'accepted' : 'kept',
+    confirmedAt: ictTimestamp(now), resultingDeadline: accept ? conflict.newDeadline : task.thoi_gian,
+    previousExcerpt: previous?.assignment?.deadlineExcerpt || previous?.noi_dung.slice(0, 300),
+  };
+  const update = <T extends Suggestion>(t:T):T => t.id !== conflict.taskId || !accept ? t : updateTask(t, {
+    ...t, thoi_gian:decision.resultingDeadline, deadlineNoticeId:decision.noticeId,
+    thay_doi:[...(t.thay_doi || []), {thong_bao_id:decision.noticeId, truong:'thoi_gian',
+      gia_tri_cu:t.thoi_gian, gia_tri_moi:decision.resultingDeadline, luc:decision.confirmedAt}],
+  });
+  // Store the decision in place of its pending comparison, in confirmation order.
+  const others = state.conflicts.filter(c => c.id !== id).map((c): Conflict =>
+    accept && c.taskId === task.id && c.status === 'pending' ? {...c, status:'kept'} : c);
+  return {...state, tasks:state.tasks.map(update), suggestions:state.suggestions.map(update), conflicts:[...others, decision]};
 }
 export function reminderSchedule(task: Task): {round:number; at:number}[] {
   const first = reminderTime(task), due = epoch(task.thoi_gian), second = due-15*60000;
