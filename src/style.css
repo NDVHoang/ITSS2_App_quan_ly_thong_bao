@@ -370,3 +370,26 @@ footer>span:last-child{text-align:right}
 .repeat-chip.selected{background:var(--green);border-color:var(--green);color:#fff}
 .suggestions-disclosure.has-pending{border-color:#e0a442;box-shadow:0 3px 12px rgba(186,118,16,.12)}
 .suggestions-disclosure.has-pending .pending-count{background:#c2670a;box-shadow:0 0 0 2px #fde4bd}
+
+/* Post-Interview 2: Compact ConflictDiffViewer, official trust hint & S04 deadline history timeline */
+.diff-source-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.trust-pill{display:inline-flex;align-items:center;gap:3px}
+.trust-pill.community{background:#f7f1e3;color:#7a5b20}
+.diff-trust-hint{display:flex;align-items:flex-start;gap:6px;margin:0;padding:7px 9px;border-radius:8px;background:#f0f6f2;border:1px solid #cde0d3;color:#28553d;font-size:10px;font-weight:550;line-height:1.45}
+.diff-trust-hint svg{flex-shrink:0;margin-top:1px;color:var(--green)}
+.conflict-col.new-col{border:1.5px solid #e58e3c;background:#fff9f0}
+.conflict-col.new-col.urgent-new{border-color:#d94858;background:#fff5f6}
+.diff-col-due{font-size:12px;font-weight:750;color:#1b3b2d;line-height:1.3}
+.conflict-col.new-col .diff-col-due{color:#9a4c07}
+.conflict-col.new-col.urgent-new .diff-col-due{color:#a61c2e}
+.diff-quote-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.diff-quote-text.is-compact{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.diff-expand-btn{border:0;background:transparent;padding:2px 0;font-size:9.5px;font-weight:700;color:var(--green);text-decoration:underline;min-height:22px;cursor:pointer}
+.deadline-history-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.deadline-history-item{padding:10px 12px;border-radius:9px;background:#f8faf7;border:1px solid #dfe7dc;border-left:3px solid var(--green);display:flex;flex-direction:column;gap:6px}
+.history-item-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.history-decision{font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#e4f2eb;color:#1b5f3f}
+.history-resolved-at{font-size:9.5px;color:#627566;margin-left:auto}
+.history-item-dates{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#526458}
+.history-item-dates strong{color:#1d3e30;font-weight:700}
+@media(max-width:380px){.conflict-modal{padding:12px}.conflict-compare{gap:6px}.conflict-col{padding:8px}.diff-col-due{font-size:11px}.diff-timeline{padding:8px;gap:4px}}

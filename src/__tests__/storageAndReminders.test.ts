@@ -18,7 +18,7 @@ import {
 } from '../model';
 import { StorageService, hydrateStore, pruneOldGeneralNotices } from '../storage';
 import { playNormalSound, playUrgentSound } from '../sound';
-import { formatDeadlineDelta, highlightDeadlineSegments } from '../components/ConflictDiffViewer';
+import { extractFocusedDeadlineSentence, formatDeadlineDelta, highlightDeadlineSegments } from '../components/ConflictDiffViewer';
 import type { Notice, Task } from '../model';
 
 const NOW = Date.parse('2026-12-15T10:00:00+07:00');
@@ -166,6 +166,12 @@ describe('StorageService, reminders (max 2), and ConflictDiffViewer helpers', ()
     expect(formatDeadlineDelta('2026-12-17T23:59:00+07:00', '2026-12-17T22:29:00+07:00')).toEqual({ label: 'Sớm hơn 1 giờ 30 phút', isEarlier: true });
     const marks = highlightDeadlineSegments('Nộp trước 23:59 ngày 17/12/2026').filter(s => s.highlight);
     expect(marks.length).toBeGreaterThanOrEqual(1);
+
+    const longNotice = 'Chào cả lớp, đây là hướng dẫn chi tiết về bài tập lớn.\nNộp mã nguồn nén .zip trên Teams trước 23:59 ngày 20/12.\nLưu ý đặt tên file đúng cú pháp.';
+    const focused = extractFocusedDeadlineSentence(longNotice);
+    expect(focused.isTruncated).toBe(true);
+    expect(focused.focused).toContain('23:59 ngày 20/12');
+    expect(focused.focused).not.toContain('Chào cả lớp');
   });
 
   it('persists audio preset & normalSoundEnabled across reload and plays safely without throwing', async () => {
