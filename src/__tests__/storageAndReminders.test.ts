@@ -6,6 +6,8 @@ import {
   currentReminderStage,
   fireReminders,
   formatCountdown,
+  formatReminderLead,
+  getReminderSchedule,
   getSourceTrust,
   isOfficialSource,
   nextReminderTrigger,
@@ -46,22 +48,50 @@ describe('StorageService, reminders (max 2), and ConflictDiffViewer helpers', ()
     expect(formatCountdown('2026-12-15T09:59:00+07:00', NOW)).toEqual({ text: 'Quá hạn', overdue: true });
   });
 
-  it('fires repeat reminders at most 2 times and stops on complete/cancel/overdue', () => {
-    const task = makeTask({ nhac_truoc_gio: 2, repeatReminder: true });
-    const base = { ...createStore(), tasks: [task] };
-    const t1 = reminderTime(task);
-    const t2 = secondReminderTime(task);
+  it('supports 48h/72h lead times, customizable final reminder (30p/60p), max 2 or 3 reminders, and stops on complete/cancel/overdue', () => {
+    expect(formatReminderLead(72)).toBe('3 ngày');
+    expect(formatReminderLead(48)).toBe('2 ngày');
 
-    expect(fireReminders(base, t1 - 1000)).toBe(base);
-    const after1 = fireReminders(base, t1);
+    // Max 2 reminders with default 30m final reminder
+    const task2 = makeTask({ nhac_truoc_gio: 2, repeatReminder: true, maxReminders: 2 });
+    const base2 = { ...createStore(), tasks: [task2] };
+    const t1 = reminderTime(task2);
+    const t2 = secondReminderTime(task2); // default 30m before due
+    expect(t2).toBe(Date.parse(task2.thoi_gian) - 30 * 60000);
+    expect(fireReminders(base2, t1 - 1000)).toBe(base2);
+    const after1 = fireReminders(base2, t1);
     expect(currentReminderStage(after1.tasks[0])).toBe(1);
-    expect(nextReminderTrigger(after1.tasks[0], t1)).toEqual({ stage: 2, at: t2 });
-
+    expect(nextReminderTrigger(after1.tasks[0], t1)).toEqual({ stage: 2, total: 2, at: t2 });
     const after2 = fireReminders(after1, t2);
     expect(currentReminderStage(after2.tasks[0])).toBe(2);
     expect(fireReminders(after2, t2 + 60000)).toBe(after2);
     expect(nextReminderTrigger(after2.tasks[0], t2)).toBeNull();
 
+    // Max 3 reminders with 72h lead time and 60m final reminder -> strictly increasing 3 stages
+    const task3 = makeTask({
+      thoi_gian: '2026-12-20T23:59:00+07:00',
+      nhac_truoc_gio: 72,
+      repeatReminder: true,
+      maxReminders: 3,
+      secondReminderBeforeMinutes: 60,
+    });
+    const schedule3 = getReminderSchedule(task3);
+    expect(schedule3).toHaveLength(3);
+    expect(schedule3[0]).toBeLessThan(schedule3[1]);
+    expect(schedule3[1]).toBeLessThan(schedule3[2]);
+    expect(schedule3[2]).toBe(Date.parse(task3.thoi_gian) - 60 * 60000);
+
+    let s3 = { ...createStore(), tasks: [task3] };
+    s3 = fireReminders(s3, schedule3[0]);
+    expect(currentReminderStage(s3.tasks[0])).toBe(1);
+    s3 = fireReminders(s3, schedule3[1]);
+    expect(currentReminderStage(s3.tasks[0])).toBe(2);
+    s3 = fireReminders(s3, schedule3[2]);
+    expect(currentReminderStage(s3.tasks[0])).toBe(3);
+    expect(nextReminderTrigger(s3.tasks[0], schedule3[2])).toBeNull();
+    expect(fireReminders(s3, schedule3[2] + 60000)).toBe(s3);
+
+    // Stops immediately on completed, cancelled, or overdue
     const stopped = { ...createStore(), tasks: [makeTask({ completed: true }), makeTask({ id: 't2', trang_thai: 'da_huy' }), makeTask({ id: 't3', thoi_gian: '2026-12-15T09:00:00+07:00' })] };
     expect(fireReminders(stopped, NOW)).toBe(stopped);
   });

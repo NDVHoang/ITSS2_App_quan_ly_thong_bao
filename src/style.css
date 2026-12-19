@@ -360,3 +360,13 @@ footer>span:last-child{text-align:right}
 .audio-settings-box .audio-setting-row{margin:0;padding:0;border:0;background:transparent;flex-wrap:wrap;gap:6px}
 .audio-setting-subrow{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px dashed #d4e0d2;flex-wrap:wrap}
 .audio-preset-select{flex:1;min-width:118px;min-height:28px;padding:3px 6px;border:1px solid #c5d6c7;border-radius:6px;background:#fff;color:#234436;font-size:10px;font-weight:600}
+
+/* Flexible 1-3 repeat reminder config & highlighted S02 pending section */
+.repeat-config-grid{display:grid;gap:8px;margin-top:8px;padding:10px 12px;border-radius:8px;background:#f8fbf7;border:1px solid #dbe5d9}
+.repeat-config-group{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.repeat-config-group>span{font-size:10px;font-weight:650;color:#415948}
+.repeat-chip-row{display:inline-flex;gap:5px;flex-wrap:wrap}
+.repeat-chip{border:1px solid #cddacf;background:#fff;color:#4a5f50;font-size:10px;font-weight:600;padding:4px 9px;border-radius:6px;min-height:28px;cursor:pointer}
+.repeat-chip.selected{background:var(--green);border-color:var(--green);color:#fff}
+.suggestions-disclosure.has-pending{border-color:#e0a442;box-shadow:0 3px 12px rgba(186,118,16,.12)}
+.suggestions-disclosure.has-pending .pending-count{background:#c2670a;box-shadow:0 0 0 2px #fde4bd}

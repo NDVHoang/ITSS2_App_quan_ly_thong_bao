@@ -29,10 +29,12 @@ import { StorageService } from './storage';
 export { STORAGE_KEY } from './storage';
 export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
 export type Priority = 'high' | 'medium' | 'low';
-export type ReminderLeadHours = 0.5 | 1 | 2 | 8 | 24;
-export type Notice = Omit<ThongBao, 'nguon'> & { nguon: Source; urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; priority?: Priority; repeatReminder?: boolean; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
-export type Suggestion = Omit<LichHen, 'nhac_truoc_gio'> & { nhac_truoc_gio: ReminderLeadHours; mon_hoc: string; requirements: string; priority?: Priority; repeatReminder?: boolean; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number };
-export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string; reminderStage?: 0 | 1 | 2 };
+export type ReminderLeadHours = 0.5 | 1 | 2 | 8 | 24 | 48 | 72;
+export type MaxReminders = 1 | 2 | 3;
+export type FinalReminderMinutes = 15 | 30 | 60;
+export type Notice = Omit<ThongBao, 'nguon'> & { nguon: Source; urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; priority?: Priority; repeatReminder?: boolean; maxReminders?: MaxReminders; secondReminderBeforeMinutes?: FinalReminderMinutes; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
+export type Suggestion = Omit<LichHen, 'nhac_truoc_gio'> & { nhac_truoc_gio: ReminderLeadHours; mon_hoc: string; requirements: string; priority?: Priority; repeatReminder?: boolean; maxReminders?: MaxReminders; secondReminderBeforeMinutes?: FinalReminderMinutes; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number };
+export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string; reminderStage?: 0 | 1 | 2 | 3 };
 export type SourceState = {
   id: Source;
   name: Source;
@@ -80,12 +82,48 @@ export function formatLastReceived(value: string | null | undefined): string {
   return `${hour}:${get('minute')} ${get('day')}/${get('month')}`;
 }
 export function timeOnly(value: string) { return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
-export const SECOND_REMINDER_MS = 15 * 60000;
+export const DEFAULT_FINAL_REMINDER_MINUTES: FinalReminderMinutes = 30;
+export function effectiveMaxReminders(task: Suggestion): MaxReminders {
+  if (task.repeatReminder === false) return 1;
+  if (task.maxReminders === 1 || task.maxReminders === 2 || task.maxReminders === 3) return task.maxReminders;
+  return task.repeatReminder ? 2 : 1;
+}
+export function effectiveFinalReminderMinutes(task: Suggestion): FinalReminderMinutes {
+  if (task.secondReminderBeforeMinutes === 15 || task.secondReminderBeforeMinutes === 60) {
+    return task.secondReminderBeforeMinutes;
+  }
+  return DEFAULT_FINAL_REMINDER_MINUTES;
+}
+export function formatFinalReminder(minutes: number): string {
+  return minutes === 60 ? '1 giờ' : `${minutes} phút`;
+}
 export const reminderTime = (task: Suggestion) => epoch(task.thoi_gian) - task.nhac_truoc_gio * 3600000;
-export const secondReminderTime = (task: Suggestion) => epoch(task.thoi_gian) - SECOND_REMINDER_MS;
-export const hasSecondReminder = (task: Suggestion) => Boolean(task.repeatReminder) && task.nhac_truoc_gio * 3600000 > SECOND_REMINDER_MS;
-export const reminderKey = (task: Suggestion) => `${task.thoi_gian}/${task.nhac_truoc_gio}/${task.repeatReminder ? 1 : 0}`;
+export const secondReminderTime = (task: Suggestion) => epoch(task.thoi_gian) - effectiveFinalReminderMinutes(task) * 60000;
+export function getReminderSchedule(task: Suggestion): number[] {
+  const dueMs = epoch(task.thoi_gian);
+  if (!Number.isFinite(dueMs)) return [];
+  const t1 = dueMs - task.nhac_truoc_gio * 3600000;
+  const max = effectiveMaxReminders(task);
+  if (max === 1) return [t1];
+  const finalMs = dueMs - effectiveFinalReminderMinutes(task) * 60000;
+  if (finalMs <= t1) return [t1];
+  if (max === 2) return [t1, finalMs];
+  // max === 3: pick a sensible intermediate point strictly between t1 and finalMs
+  const twoHoursBefore = dueMs - 2 * 3600000;
+  let midMs: number | null = null;
+  if (twoHoursBefore >= t1 + 60000 && twoHoursBefore <= finalMs - 60000) {
+    midMs = twoHoursBefore;
+  } else if (finalMs - t1 >= 2 * 60000) {
+    midMs = Math.round((t1 + finalMs) / 2);
+  }
+  return midMs !== null && midMs > t1 && midMs < finalMs ? [t1, midMs, finalMs] : [t1, finalMs];
+}
+export const hasSecondReminder = (task: Suggestion) => getReminderSchedule(task).length >= 2;
+export const reminderKey = (task: Suggestion) =>
+  `${task.thoi_gian}/${task.nhac_truoc_gio}/${effectiveMaxReminders(task)}/${effectiveFinalReminderMinutes(task)}`;
 export function formatReminderLead(hours: number): string {
+  if (hours === 72) return '3 ngày';
+  if (hours === 48) return '2 ngày';
   if (hours === 24) return '1 ngày';
   if (hours === 0.5) return '30 phút';
   return `${hours} giờ`;
@@ -106,23 +144,21 @@ export function formatCountdown(dueIso: string, nowMs: number): { text: string; 
   const remHours = totalHours % 24;
   return { text: remHours > 0 ? `còn ${days} ngày ${remHours} giờ` : `còn ${days} ngày`, overdue: false };
 }
-export function currentReminderStage(task: Task): 0 | 1 | 2 {
+export function currentReminderStage(task: Task): 0 | 1 | 2 | 3 {
   const key = reminderKey(task);
-  const legacyKey = `${task.thoi_gian}/${task.nhac_truoc_gio}`;
-  if (task.notifiedFor !== key && task.notifiedFor !== legacyKey) return 0;
+  const legacyKey1 = `${task.thoi_gian}/${task.nhac_truoc_gio}`;
+  const legacyKey2 = `${task.thoi_gian}/${task.nhac_truoc_gio}/${task.repeatReminder ? 1 : 0}`;
+  if (task.notifiedFor !== key && task.notifiedFor !== legacyKey1 && task.notifiedFor !== legacyKey2) return 0;
   return task.reminderStage ?? 1;
 }
-export function nextReminderTrigger(task: Task, nowMs: number): { stage: 1 | 2; at: number } | null {
+export function nextReminderTrigger(task: Task, nowMs: number): { stage: 1 | 2 | 3; total: number; at: number } | null {
   if (task.trang_thai === 'da_huy' || task.completed) return null;
   const dueMs = epoch(task.thoi_gian);
   if (!Number.isFinite(dueMs) || dueMs < nowMs) return null;
+  const schedule = getReminderSchedule(task);
   const stage = currentReminderStage(task);
-  if (stage === 0) return { stage: 1, at: reminderTime(task) };
-  if (stage === 1 && hasSecondReminder(task)) {
-    const at2 = secondReminderTime(task);
-    if (at2 > reminderTime(task)) return { stage: 2, at: at2 };
-  }
-  return null;
+  if (stage >= schedule.length) return null;
+  return { stage: (stage + 1) as 1 | 2 | 3, total: schedule.length, at: schedule[stage] };
 }
 const URGENT_KEYWORD_RE = /đổi\s*phòng|đổi\s*lớp|đổi\s*giờ|hủy\s*(?:buổi\s*)?học|nghỉ\s*học\s*đột\s*xuất|thi\s*đột\s*xuất/i;
 function isWithinHours(eventTime: string | number | null | undefined, nowMs: number, hours: number): boolean {
@@ -430,18 +466,15 @@ export function fireReminders(state: Store, now: number): Store {
     if (t.trang_thai === 'da_huy' || t.completed) return t;
     const dueMs = epoch(t.thoi_gian);
     if (!Number.isFinite(dueMs) || dueMs < now) return t;
+    const schedule = getReminderSchedule(t);
     const stage = currentReminderStage(t);
-    const key = reminderKey(t);
-    const t1 = reminderTime(t);
-    const canRepeat = hasSecondReminder(t);
-    const t2 = secondReminderTime(t);
-    if (stage < 2 && canRepeat && now >= t2) {
-      changed = true;
-      return { ...t, notifiedFor: key, reminderStage: 2 as const, reminderReceivedAt: new Date(now).toISOString() };
+    let reached = 0;
+    for (const at of schedule) {
+      if (now >= at) reached++;
     }
-    if (stage === 0 && now >= t1) {
+    if (reached > stage) {
       changed = true;
-      return { ...t, notifiedFor: key, reminderStage: 1 as const, reminderReceivedAt: new Date(now).toISOString() };
+      return { ...t, notifiedFor: reminderKey(t), reminderStage: reached as 1 | 2 | 3, reminderReceivedAt: new Date(now).toISOString() };
     }
     return t;
   });
