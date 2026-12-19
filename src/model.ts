@@ -24,6 +24,7 @@ import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
 import { detectDeadlineConflict } from './conflict';
 import type { NoticeSummary } from './summarizer';
+import type { UrgentSoundPreset } from './sound';
 import { StorageService } from './storage';
 export { STORAGE_KEY } from './storage';
 export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
@@ -65,7 +66,7 @@ export type ResolvedConflict = DeadlineConflict & {
   chosenDeadline: string;
   resolvedAt: string;
 };
-export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; audioEnabled: boolean; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; pendingConflicts: DeadlineConflict[]; conflictHistory: ResolvedConflict[]; summaryCache: Record<string, NoticeSummary>; clockOffset: number; createdAt: number };
+export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; sources: Record<Source, SourceState>; audioEnabled: boolean; normalSoundEnabled: boolean; urgentSoundPreset: UrgentSoundPreset; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; pendingConflicts: DeadlineConflict[]; conflictHistory: ResolvedConflict[]; summaryCache: Record<string, NoticeSummary>; clockOffset: number; createdAt: number };
 export const epoch = (value: string) => Date.parse(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + ':00+07:00');
 export function inputDate(ms: number) { return new Date(ms + 7 * 3600000).toISOString().slice(0, 16); }
 export function formatDate(value: string | number) { const ms = typeof value === 'number' ? value : epoch(value); return Number.isFinite(ms) ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms) : 'Chưa xác định'; }
@@ -242,7 +243,7 @@ export function cacheNoticeSummary(state: Store, noticeId: string, summary: Noti
 }
 export function createStore(): Store {
   const enabled: Source[] = [...SOURCES];
-  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), audioEnabled: true, notices: [], suggestions: [], tasks: [], consumed: [], pendingConflicts: [], conflictHistory: [], summaryCache: {}, clockOffset: 0, createdAt: Date.now() };
+  return { version: 2, onboarded: false, mode: 'demo', enabled, sources: syncSources(enabled, []), audioEnabled: true, normalSoundEnabled: true, urgentSoundPreset: 'chime', notices: [], suggestions: [], tasks: [], consumed: [], pendingConflicts: [], conflictHistory: [], summaryCache: {}, clockOffset: 0, createdAt: Date.now() };
 }
 export function loadStore(): Store {
   return StorageService.load();

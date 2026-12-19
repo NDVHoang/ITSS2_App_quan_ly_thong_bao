@@ -1,4 +1,11 @@
 export type SoundPlayResult = 'played' | 'blocked' | 'unsupported';
+export type UrgentSoundPreset = 'chime' | 'pulse' | 'siren';
+
+export const URGENT_SOUND_LABELS: Record<UrgentSoundPreset, string> = {
+  chime: 'Chuông kép sáng',
+  pulse: 'Nhịp gấp 3 tiếng',
+  siren: 'Cảnh báo nổi bật',
+};
 
 type AudioContextCtor = typeof AudioContext;
 
@@ -25,8 +32,9 @@ function getOrCreateContext(): AudioContext | null {
 export async function unlockAudio(): Promise<boolean> {
   const ctx = getOrCreateContext();
   if (!ctx) return false;
+  if (ctx.state === 'running') return true;
   try {
-    if (ctx.state !== 'running') await ctx.resume();
+    await ctx.resume();
     return ctx.state === 'running';
   } catch {
     return false;
@@ -54,15 +62,24 @@ export function installAudioUnlockListeners(): () => void {
   return cleanup;
 }
 
-function scheduleBeat(ctx: AudioContext, startAt: number, startHz: number, endHz: number, duration: number, peakGain = 0.22) {
+function scheduleTone(
+  ctx: AudioContext,
+  startAt: number,
+  startHz: number,
+  endHz: number,
+  duration: number,
+  peakGain: number,
+  type: OscillatorType = 'triangle',
+) {
+  const safeGain = Math.min(peakGain, 0.24);
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  osc.type = 'triangle';
+  osc.type = type;
   osc.frequency.setValueAtTime(startHz, startAt);
   osc.frequency.exponentialRampToValueAtTime(endHz, startAt + duration * 0.65);
 
   gain.gain.setValueAtTime(0.0001, startAt);
-  gain.gain.exponentialRampToValueAtTime(peakGain, startAt + 0.02);
+  gain.gain.exponentialRampToValueAtTime(safeGain, startAt + 0.018);
   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
 
   osc.connect(gain);
@@ -71,10 +88,9 @@ function scheduleBeat(ctx: AudioContext, startAt: number, startHz: number, endHz
   osc.stop(startAt + duration + 0.02);
 }
 
-export async function playUrgentAlert(options?: { allowResume?: boolean }): Promise<SoundPlayResult> {
+async function prepareContext(options?: { allowResume?: boolean }): Promise<AudioContext | SoundPlayResult> {
   const ctx = getOrCreateContext();
   if (!ctx) return 'unsupported';
-
   if (ctx.state === 'suspended' && options?.allowResume) {
     try {
       await ctx.resume();
@@ -82,18 +98,54 @@ export async function playUrgentAlert(options?: { allowResume?: boolean }): Prom
       return 'blocked';
     }
   }
+  if (ctx.state !== 'running') return 'blocked';
+  return ctx;
+}
 
-  if (ctx.state !== 'running') {
-    return 'blocked';
-  }
+export async function playUrgentSound(
+  preset: UrgentSoundPreset = 'chime',
+  options?: { allowResume?: boolean },
+): Promise<SoundPlayResult> {
+  const ready = await prepareContext(options);
+  if (typeof ready === 'string') return ready;
 
   try {
-    const now = ctx.currentTime;
-    // Two-beat alert chime at safe volume (~0.22 <= 0.25)
-    scheduleBeat(ctx, now, 880, 1046.5, 0.16, 0.22);
-    scheduleBeat(ctx, now + 0.25, 880, 1174.66, 0.18, 0.22);
+    const now = ready.currentTime;
+    if (preset === 'pulse') {
+      // Fast, crisp 3-beat alert
+      scheduleTone(ready, now, 987.77, 1174.66, 0.1, 0.22, 'triangle');
+      scheduleTone(ready, now + 0.14, 987.77, 1174.66, 0.1, 0.22, 'triangle');
+      scheduleTone(ready, now + 0.28, 1046.5, 1318.51, 0.13, 0.23, 'triangle');
+    } else if (preset === 'siren') {
+      // Distinct 2-cycle warning sweep (safe gain <= 0.25)
+      scheduleTone(ready, now, 740, 1108.73, 0.18, 0.21, 'sawtooth');
+      scheduleTone(ready, now + 0.2, 1108.73, 783.99, 0.18, 0.2, 'sawtooth');
+      scheduleTone(ready, now + 0.4, 783.99, 1174.66, 0.18, 0.21, 'sawtooth');
+    } else {
+      // Default 'chime': bright 2-beat urgent chime
+      scheduleTone(ready, now, 880, 1046.5, 0.16, 0.22, 'triangle');
+      scheduleTone(ready, now + 0.24, 880, 1174.66, 0.18, 0.22, 'triangle');
+    }
     return 'played';
   } catch {
     return 'blocked';
   }
+}
+
+export async function playNormalSound(options?: { allowResume?: boolean }): Promise<SoundPlayResult> {
+  const ready = await prepareContext(options);
+  if (typeof ready === 'string') return ready;
+
+  try {
+    const now = ready.currentTime;
+    // Soft, gentle single "ding" clearly distinct from urgent alerts
+    scheduleTone(ready, now, 659.25, 783.99, 0.14, 0.13, 'sine');
+    return 'played';
+  } catch {
+    return 'blocked';
+  }
+}
+
+export async function playUrgentAlert(options?: { allowResume?: boolean }): Promise<SoundPlayResult> {
+  return playUrgentSound('chime', options);
 }

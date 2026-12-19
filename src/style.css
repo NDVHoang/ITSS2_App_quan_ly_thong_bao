@@ -354,3 +354,9 @@ footer>span:last-child{text-align:right}
 .source-chip{border:1px solid #d5e0d7;background:#f7faf7;color:#4a5e50;font-size:10px;font-weight:600;padding:4px 8px;border-radius:999px;min-height:28px;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
 .source-chip:hover{background:#ebf3ec}
 .source-chip.selected{background:var(--green);border-color:var(--green);color:#fff}
+
+/* Sound settings box (urgent preset + normal ding toggle) */
+.audio-settings-box{margin:6px 0 8px;padding:7px 8px;border-radius:8px;background:#f4f8f3;border:1px solid #dce6da;display:flex;flex-direction:column;gap:6px}
+.audio-settings-box .audio-setting-row{margin:0;padding:0;border:0;background:transparent;flex-wrap:wrap;gap:6px}
+.audio-setting-subrow{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px dashed #d4e0d2;flex-wrap:wrap}
+.audio-preset-select{flex:1;min-width:118px;min-height:28px;padding:3px 6px;border:1px solid #c5d6c7;border-radius:6px;background:#fff;color:#234436;font-size:10px;font-weight:600}

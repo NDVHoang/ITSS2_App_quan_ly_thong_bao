@@ -51,6 +51,9 @@ export function hydrateStore(raw: unknown): Store {
   const tasks = savedRecord<Store['tasks'][number]>(data.tasks, taskFields);
   const rawSources = (data.sources ?? data.sourceMeta) as Parameters<typeof syncSources>[2];
   const audioEnabled = typeof data.audioEnabled === 'boolean' ? data.audioEnabled : true;
+  const normalSoundEnabled = typeof data.normalSoundEnabled === 'boolean' ? data.normalSoundEnabled : true;
+  const urgentSoundPreset: Store['urgentSoundPreset'] =
+    data.urgentSoundPreset === 'pulse' || data.urgentSoundPreset === 'siren' ? data.urgentSoundPreset : 'chime';
   const conflictFields = ['taskId', 'oldDeadline', 'newDeadline', 'oldSnippet', 'newSnippet'] as const;
   const pendingConflicts = Array.isArray(data.pendingConflicts)
     ? savedRecord<Store['pendingConflicts'][number]>(data.pendingConflicts, conflictFields) : [];
@@ -73,6 +76,8 @@ export function hydrateStore(raw: unknown): Store {
     enabled,
     sources: syncSources(enabled, notices, rawSources, fallbackGranted),
     audioEnabled,
+    normalSoundEnabled,
+    urgentSoundPreset,
     notices,
     suggestions,
     tasks,

@@ -15,7 +15,8 @@ import { StorageService } from './storage';
 import { classify } from './api';
 import { summarizeBatchLocal, summarizeNoticeLocal } from './summarizer';
 import type { NoticeSummary, PeriodSummary } from './summarizer';
-import { installAudioUnlockListeners, playUrgentAlert, unlockAudio } from './sound';
+import { URGENT_SOUND_LABELS, installAudioUnlockListeners, playNormalSound, playUrgentSound, unlockAudio } from './sound';
+import type { UrgentSoundPreset } from './sound';
 import './style.css';
 import './app-frame.css';
 
@@ -43,6 +44,10 @@ function App() {
   const seenConflicts = useRef(new Set(data.pendingConflicts.map(c => c.id)));
   const audioEnabledRef = useRef(data.audioEnabled);
   audioEnabledRef.current = data.audioEnabled;
+  const normalSoundEnabledRef = useRef(data.normalSoundEnabled);
+  normalSoundEnabledRef.current = data.normalSoundEnabled;
+  const urgentSoundPresetRef = useRef(data.urgentSoundPreset);
+  urgentSoundPresetRef.current = data.urgentSoundPreset;
   const banner = banners[0];
   const visibleData = {...data, notices: data.notices.filter(n => !banners.some(b => b.id === n.id)), suggestions: data.suggestions.filter(s => !banners.some(b => b.id === s.thong_bao_goc_id))};
   const mainRef = useRef<HTMLElement>(null);
@@ -86,14 +91,18 @@ function App() {
     setAudioBlocked(false);
     if (!banner) return;
     const urgent = banner.khan || banner.urgency === 'CRITICAL';
-    if (urgent && document.visibilityState === 'visible') {
-      if (typeof navigator.vibrate === 'function') {
-        try { navigator.vibrate([200, 100, 200]); } catch { /* Restricted browsers still show the banner. */ }
-      }
-      if (audioEnabledRef.current) {
-        void playUrgentAlert().then(status => {
-          if (status === 'blocked') setAudioBlocked(true);
-        });
+    if (document.visibilityState === 'visible') {
+      if (urgent) {
+        if (typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate([200, 100, 200]); } catch { /* Restricted browsers still show the banner. */ }
+        }
+        if (audioEnabledRef.current) {
+          void playUrgentSound(urgentSoundPresetRef.current).then(status => {
+            if (status === 'blocked') setAudioBlocked(true);
+          });
+        }
+      } else if (audioEnabledRef.current && normalSoundEnabledRef.current) {
+        void playNormalSound();
       }
     }
     const timer = setTimeout(() => setBanners(prev => prev.slice(1)), 5000);
@@ -232,15 +241,31 @@ function App() {
     setData(prev => ({ ...prev, audioEnabled: next }));
     setAudioBlocked(false);
   };
+  const toggleNormalSound = () => {
+    const next = !data.normalSoundEnabled;
+    if (next) void unlockAudio();
+    setData(prev => ({ ...prev, normalSoundEnabled: next }));
+  };
+  const changeUrgentPreset = (preset: UrgentSoundPreset) => {
+    void unlockAudio();
+    setData(prev => ({ ...prev, urgentSoundPreset: preset }));
+  };
   const testAlertSound = () => {
-    void playUrgentAlert({ allowResume: true }).then(status => {
-      if (status === 'played') { setAudioBlocked(false); message('Đã phát âm thanh cảnh báo khẩn cấp.'); }
+    void playUrgentSound(data.urgentSoundPreset, { allowResume: true }).then(status => {
+      if (status === 'played') { setAudioBlocked(false); message(`Đã phát âm khẩn (${URGENT_SOUND_LABELS[data.urgentSoundPreset]}).`); }
       else if (status === 'blocked') { setAudioBlocked(true); message('Trình duyệt đang chặn tự phát âm thanh.'); }
       else message('Trình duyệt không hỗ trợ âm thanh cảnh báo.');
     });
   };
+  const testNormalSound = () => {
+    void playNormalSound({ allowResume: true }).then(status => {
+      if (status === 'played') message('Đã phát âm thanh tin thường (ding nhẹ).');
+      else if (status === 'blocked') message('Trình duyệt đang chặn tự phát âm thanh.');
+      else message('Trình duyệt không hỗ trợ âm thanh cảnh báo.');
+    });
+  };
   const unmuteBannerAudio = () => {
-    void playUrgentAlert({ allowResume: true }).then(status => {
+    void playUrgentSound(urgentSoundPresetRef.current, { allowResume: true }).then(status => {
       if (status === 'played') setAudioBlocked(false);
     });
   };
@@ -250,7 +275,7 @@ function App() {
   const markAllRead = (ids: string[]) => setData(prev => markNoticesRead(prev, ids));
   const handleCacheSummary = (noticeId: string, summary: NoticeSummary) => setData(prev => cacheNoticeSummary(prev, noticeId, summary));
   let content: React.ReactNode;
-  if (screen === 's01') content = <Setup key={route} data={data} onSources={enabled => setData(prev => setEnabledSources(prev, enabled, Date.now() + prev.clockOffset))} onGrantPermission={() => setData(prev => grantSourcePermissions(prev))} onSyncNow={syncNow} onToggleAudio={toggleAudio} onTestAudio={testAlertSound} onFinish={finishSetup} onBack={() => go('/s02')}/>;
+  if (screen === 's01') content = <Setup key={route} data={data} onSources={enabled => setData(prev => setEnabledSources(prev, enabled, Date.now() + prev.clockOffset))} onGrantPermission={() => setData(prev => grantSourcePermissions(prev))} onSyncNow={syncNow} onToggleAudio={toggleAudio} onToggleNormalSound={toggleNormalSound} onPresetChange={changeUrgentPreset} onTestAudio={testAlertSound} onTestNormalAudio={testNormalSound} onFinish={finishSetup} onBack={() => go('/s02')}/>;
   else if (screen === 's03') {
     const edit = route.split('/')[2] === 'edit'; const id = route.split('/')[3];
     const item = (edit ? data.tasks : data.suggestions).find(t => t.id === id);
@@ -303,7 +328,7 @@ function App() {
   </div>;
 
 }
-function Setup({data,onSources,onGrantPermission,onSyncNow,onToggleAudio,onTestAudio,onFinish,onBack}: {data: Store; onSources:(enabled:Source[])=>void; onGrantPermission:()=>void; onSyncNow:()=>void; onToggleAudio:()=>void; onTestAudio:()=>void; onFinish: (mode: Store['mode'], enabled: Source[])=>void; onBack:()=>void}) {
+function Setup({data,onSources,onGrantPermission,onSyncNow,onToggleAudio,onToggleNormalSound,onPresetChange,onTestAudio,onTestNormalAudio,onFinish,onBack}: {data: Store; onSources:(enabled:Source[])=>void; onGrantPermission:()=>void; onSyncNow:()=>void; onToggleAudio:()=>void; onToggleNormalSound:()=>void; onPresetChange:(preset:UrgentSoundPreset)=>void; onTestAudio:()=>void; onTestNormalAudio:()=>void; onFinish: (mode: Store['mode'], enabled: Source[])=>void; onBack:()=>void}) {
   const sources = getSourceStates(data);
   const selected = data.enabled;
   const granted = selected.length > 0 && selected.every(id => data.sources[id].hasPermission);
@@ -315,7 +340,7 @@ function Setup({data,onSources,onGrantPermission,onSyncNow,onToggleAudio,onTestA
     Slack:'Kênh dự án, bài lab và trợ giảng',
     Messenger:'Nhóm chat lớp và bài tập nhóm',
   };
-  return <div className="narrow setup"><div className="eyebrow">S01 · BẮT ĐẦU TỪ ĐÂY</div><h1>Đón thông báo.<br/><span>Chủ động việc học.</span></h1><p className="page-intro">Chọn nơi bạn thường nhận thông tin. Nhịp học sẽ giúp bạn nhận ra điều quan trọng và lưu lại việc cần làm.</p><section className="panel setup-panel"><div className="section-title"><div><Link2 size={20}/><h2>Nguồn thông báo của bạn</h2></div><div className="setup-header-tools"><span className="muted">{selected.length}/{SOURCES.length} đã chọn</span><button type="button" className="sync-now-btn" disabled={selected.length === 0} onClick={onSyncNow}><RefreshCw size={12} aria-hidden="true"/>Đồng bộ ngay</button></div></div><div className="source-options">{sources.map(source => { const trust = getSourceTrust(source.id); return <label className={`source-option ${source.isEnabled ? 'selected' : 'disabled'}`} key={source.id}><SourceIcon nguon={source.id}/><span className="source-info"><span className="source-head"><strong>{sourceLabel(source.id)}</strong><span className={`trust-pill ${trust}`}>{trust === 'official' ? 'Chính thức' : 'Nhóm lớp'}</span><span className={`source-perm ${source.hasPermission ? 'granted' : ''}`}>{source.hasPermission ? 'Đã cấp quyền' : 'Chưa cấp quyền'}</span><span className={`source-unread ${source.unreadCount > 0 ? 'has-unread' : ''}`}>{source.unreadCount} chưa đọc</span></span><small className="source-desc">{descriptions[source.id]}</small><span className="source-meta"><Clock3 size={10} aria-hidden="true"/><span>Đồng bộ: {source.lastSyncedAt ? formatLastReceived(source.lastSyncedAt) : 'Chưa đồng bộ'} · Tin: {source.lastReceivedAt ? formatLastReceived(source.lastReceivedAt) : 'Chưa có thông báo'}</span></span></span><input type="checkbox" className="source-toggle" checked={source.isEnabled} onChange={() => onSources(source.isEnabled ? selected.filter(s=>s!==source.id) : [...selected,source.id])}/></label>; })}</div><div className="privacy-note"><ShieldCheck size={21}/><p><strong>Bạn đang dùng bản mô phỏng</strong><br/>Không đăng nhập, không đọc tài khoản thật. Quyền và thông báo đều được giả lập ngay trên trình duyệt.</p></div><div className="audio-setting-row"><button type="button" className={`audio-pill-toggle ${data.audioEnabled ? 'on' : 'off'}`} aria-pressed={data.audioEnabled} onClick={onToggleAudio}>{data.audioEnabled ? <Volume2 size={14}/> : <VolumeX size={14}/>}<span>Âm báo khẩn: <strong>{data.audioEnabled ? 'Bật' : 'Tắt'}</strong></span></button><button type="button" className="button secondary audio-test-btn" onClick={onTestAudio}><BellRing size={13}/>Nghe thử âm báo</button></div><button className={`button permission ${granted ? 'granted' : ''}`} onClick={onGrantPermission}>{granted ? <CheckCheck size={18}/> : <ShieldCheck size={18}/>}Cấp quyền mô phỏng{granted && <span>Đã cấp</span>}</button>{selected.length === 0 && <p className="source-empty-warning" role="alert"><TriangleAlert size={15} aria-hidden="true"/><span>Bạn đã tắt hết cả {SOURCES.length} nguồn. Hãy bật tối thiểu 1 nguồn để nhận thông báo mới.</span></p>}<div className="setup-actions"><button className="button primary" onClick={() => onFinish('custom',selected)}>Tiếp tục<ArrowRight size={18}/></button><button className="button text" onClick={() => onFinish('demo',[...SOURCES])}>Để sau</button></div>{data.onboarded && <button className="back-link" onClick={onBack}><ArrowLeft size={16}/>Quay lại trang chủ</button>}</section><p className="under-note"><ShieldCheck size={14}/>Cấu hình được lưu riêng trên trình duyệt này.</p></div>;
+  return <div className="narrow setup"><div className="eyebrow">S01 · BẮT ĐẦU TỪ ĐÂY</div><h1>Đón thông báo.<br/><span>Chủ động việc học.</span></h1><p className="page-intro">Chọn nơi bạn thường nhận thông tin. Nhịp học sẽ giúp bạn nhận ra điều quan trọng và lưu lại việc cần làm.</p><section className="panel setup-panel"><div className="section-title"><div><Link2 size={20}/><h2>Nguồn thông báo của bạn</h2></div><div className="setup-header-tools"><span className="muted">{selected.length}/{SOURCES.length} đã chọn</span><button type="button" className="sync-now-btn" disabled={selected.length === 0} onClick={onSyncNow}><RefreshCw size={12} aria-hidden="true"/>Đồng bộ ngay</button></div></div><div className="source-options">{sources.map(source => { const trust = getSourceTrust(source.id); return <label className={`source-option ${source.isEnabled ? 'selected' : 'disabled'}`} key={source.id}><SourceIcon nguon={source.id}/><span className="source-info"><span className="source-head"><strong>{sourceLabel(source.id)}</strong><span className={`trust-pill ${trust}`}>{trust === 'official' ? 'Chính thức' : 'Nhóm lớp'}</span><span className={`source-perm ${source.hasPermission ? 'granted' : ''}`}>{source.hasPermission ? 'Đã cấp quyền' : 'Chưa cấp quyền'}</span><span className={`source-unread ${source.unreadCount > 0 ? 'has-unread' : ''}`}>{source.unreadCount} chưa đọc</span></span><small className="source-desc">{descriptions[source.id]}</small><span className="source-meta"><Clock3 size={10} aria-hidden="true"/><span>Đồng bộ: {source.lastSyncedAt ? formatLastReceived(source.lastSyncedAt) : 'Chưa đồng bộ'} · Tin: {source.lastReceivedAt ? formatLastReceived(source.lastReceivedAt) : 'Chưa có thông báo'}</span></span></span><input type="checkbox" className="source-toggle" checked={source.isEnabled} onChange={() => onSources(source.isEnabled ? selected.filter(s=>s!==source.id) : [...selected,source.id])}/></label>; })}</div><div className="privacy-note"><ShieldCheck size={21}/><p><strong>Bạn đang dùng bản mô phỏng</strong><br/>Không đăng nhập, không đọc tài khoản thật. Quyền và thông báo đều được giả lập ngay trên trình duyệt.</p></div><div className="audio-settings-box" aria-label="Cài đặt âm báo"><div className="audio-setting-row"><button type="button" className={`audio-pill-toggle ${data.audioEnabled ? 'on' : 'off'}`} aria-pressed={data.audioEnabled} onClick={onToggleAudio}>{data.audioEnabled ? <Volume2 size={14}/> : <VolumeX size={14}/>}<span>Âm báo: <strong>{data.audioEnabled ? 'Bật' : 'Tắt'}</strong></span></button><select aria-label="Kiểu chuông khẩn" className="audio-preset-select" value={data.urgentSoundPreset} onChange={e => onPresetChange(e.target.value as UrgentSoundPreset)}>{(['chime','pulse','siren'] as UrgentSoundPreset[]).map(p => <option key={p} value={p}>{URGENT_SOUND_LABELS[p]}</option>)}</select><button type="button" className="button secondary audio-test-btn" onClick={onTestAudio}><BellRing size={12}/>Nghe thử âm khẩn</button></div><div className="audio-setting-subrow"><button type="button" className={`audio-pill-toggle ${data.normalSoundEnabled ? 'on' : 'off'}`} aria-pressed={data.normalSoundEnabled} onClick={onToggleNormalSound}>{data.normalSoundEnabled ? <Bell size={13}/> : <VolumeX size={13}/>}<span>Âm tin thường: <strong>{data.normalSoundEnabled ? 'Bật' : 'Tắt'}</strong></span></button><button type="button" className="button secondary audio-test-btn" onClick={onTestNormalAudio}><Bell size={12}/>Nghe thử âm thường</button></div></div><button className={`button permission ${granted ? 'granted' : ''}`} onClick={onGrantPermission}>{granted ? <CheckCheck size={18}/> : <ShieldCheck size={18}/>}Cấp quyền mô phỏng{granted && <span>Đã cấp</span>}</button>{selected.length === 0 && <p className="source-empty-warning" role="alert"><TriangleAlert size={15} aria-hidden="true"/><span>Bạn đã tắt hết cả {SOURCES.length} nguồn. Hãy bật tối thiểu 1 nguồn để nhận thông báo mới.</span></p>}<div className="setup-actions"><button className="button primary" onClick={() => onFinish('custom',selected)}>Tiếp tục<ArrowRight size={18}/></button><button className="button text" onClick={() => onFinish('demo',[...SOURCES])}>Để sau</button></div>{data.onboarded && <button className="back-link" onClick={onBack}><ArrowLeft size={16}/>Quay lại trang chủ</button>}</section><p className="under-note"><ShieldCheck size={14}/>Cấu hình được lưu riêng trên trình duyệt này.</p></div>;
 }
 function Home({data,onSuggestion,onTask,onComplete,onToggleRead,onMarkAllRead,onCacheSummary,onOpenAll,onOpenConflict}: {data: Store; onSuggestion:(id:string)=>void; onTask:(id:string)=>void; onComplete:(id:string)=>void; onToggleRead:(id:string,da_doc:boolean)=>void; onMarkAllRead:(ids:string[])=>void; onCacheSummary:(id:string,summary:NoticeSummary)=>void; onOpenAll:(id?:string)=>void; onOpenConflict:(id:string)=>void}) {
   const suggestionsRef = useRef<HTMLDetailsElement>(null);

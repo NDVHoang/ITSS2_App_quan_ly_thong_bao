@@ -15,6 +15,7 @@ import {
   syncAllEnabledSources,
 } from '../model';
 import { StorageService, hydrateStore, pruneOldGeneralNotices } from '../storage';
+import { playNormalSound, playUrgentSound } from '../sound';
 import { formatDeadlineDelta, highlightDeadlineSegments } from '../components/ConflictDiffViewer';
 import type { Notice, Task } from '../model';
 
@@ -135,5 +136,20 @@ describe('StorageService, reminders (max 2), and ConflictDiffViewer helpers', ()
     expect(formatDeadlineDelta('2026-12-17T23:59:00+07:00', '2026-12-17T22:29:00+07:00')).toEqual({ label: 'Sớm hơn 1 giờ 30 phút', isEarlier: true });
     const marks = highlightDeadlineSegments('Nộp trước 23:59 ngày 17/12/2026').filter(s => s.highlight);
     expect(marks.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('persists audio preset & normalSoundEnabled across reload and plays safely without throwing', async () => {
+    const legacy = hydrateStore({ version: 2, onboarded: true, mode: 'demo', enabled: ['Teams'], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: NOW });
+    expect(legacy.normalSoundEnabled).toBe(true);
+    expect(legacy.urgentSoundPreset).toBe('chime');
+
+    const custom = hydrateStore({ ...legacy, normalSoundEnabled: false, urgentSoundPreset: 'siren' });
+    expect(custom.normalSoundEnabled).toBe(false);
+    expect(custom.urgentSoundPreset).toBe('siren');
+
+    expect(await playUrgentSound('chime')).toBe('unsupported');
+    expect(await playUrgentSound('pulse')).toBe('unsupported');
+    expect(await playUrgentSound('siren')).toBe('unsupported');
+    expect(await playNormalSound()).toBe('unsupported');
   });
 });
