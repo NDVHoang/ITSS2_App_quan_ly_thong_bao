@@ -1,5 +1,25 @@
-export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust'] as const;
+export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust', 'Slack', 'Messenger'] as const;
 export type Source = typeof SOURCES[number];
+export type SourceTrust = 'official' | 'community';
+export const SOURCE_LABELS: Record<Source, string> = {
+  Teams: 'Teams',
+  Gmail: 'Gmail',
+  Zalo: 'Zalo',
+  eHust: 'eHust (QLĐT)',
+  Slack: 'Slack',
+  Messenger: 'Messenger',
+};
+export const SOURCE_TRUST: Record<Source, SourceTrust> = {
+  Teams: 'official',
+  Gmail: 'official',
+  eHust: 'official',
+  Slack: 'official',
+  Zalo: 'community',
+  Messenger: 'community',
+};
+export const sourceLabel = (source: Source): string => SOURCE_LABELS[source];
+export const getSourceTrust = (source: Source): SourceTrust => SOURCE_TRUST[source];
+export const isOfficialSource = (source: Source): boolean => SOURCE_TRUST[source] === 'official';
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
 export type { ThongBao, LichHen } from '../server/src/schemas/model';
 import { detectDeadlineConflict } from './conflict';
@@ -9,7 +29,7 @@ export { STORAGE_KEY } from './storage';
 export type Urgency = 'CRITICAL' | 'HIGH' | 'NORMAL';
 export type Priority = 'high' | 'medium' | 'low';
 export type ReminderLeadHours = 0.5 | 1 | 2 | 8 | 24;
-export type Notice = ThongBao & { urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; priority?: Priority; repeatReminder?: boolean; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
+export type Notice = Omit<ThongBao, 'nguon'> & { nguon: Source; urgency?: Urgency; canh_bao_ai?: string; oldInfo?: string; newInfo?: string; assignment?: { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; dia_diem?: string; nhan?: LichHen['nhan']; priority?: Priority; repeatReminder?: boolean; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number } };
 export type Suggestion = Omit<LichHen, 'nhac_truoc_gio'> & { nhac_truoc_gio: ReminderLeadHours; mon_hoc: string; requirements: string; priority?: Priority; repeatReminder?: boolean; rawDeadlineText?: string; isAmbiguous?: boolean; confidenceScore?: number };
 export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string; reminderStage?: 0 | 1 | 2 };
 export type SourceState = {
@@ -18,6 +38,7 @@ export type SourceState = {
   isEnabled: boolean;
   hasPermission: boolean;
   lastReceivedAt: string | null;
+  lastSyncedAt: string | null;
   unreadCount: number;
 };
 export type DeadlineConflict = {
@@ -157,17 +178,39 @@ export function syncSources(
       if (!notice.da_doc) unreadCount++;
       lastReceivedAt = latestIso(lastReceivedAt, notice.thoi_gian_nhan);
     }
+    const lastSyncedAt =
+      typeof prev?.lastSyncedAt === 'string'
+        ? prev.lastSyncedAt
+        : isEnabled && lastReceivedAt
+          ? lastReceivedAt
+          : null;
     const hasPermission = typeof prev?.hasPermission === 'boolean' ? prev.hasPermission : (fallbackGranted && isEnabled);
-    result[id] = { id, name: id, isEnabled, hasPermission, lastReceivedAt, unreadCount };
+    result[id] = { id, name: id, isEnabled, hasPermission, lastReceivedAt, lastSyncedAt, unreadCount };
   }
   return result;
 }
 export function getSourceStates(state: Store): SourceState[] {
   return SOURCES.map(id => state.sources[id]);
 }
-export function setEnabledSources(state: Store, enabled: Source[]): Store {
+export function setEnabledSources(state: Store, enabled: Source[], nowMs: number = Date.now()): Store {
   const validEnabled = SOURCES.filter(s => enabled.includes(s));
-  return { ...state, enabled: validEnabled, sources: syncSources(validEnabled, state.notices, state.sources) };
+  const nowIso = new Date(nowMs).toISOString();
+  const updated: Partial<Record<Source, Partial<SourceState>>> = { ...state.sources };
+  for (const id of validEnabled) {
+    const prev = state.sources[id];
+    if (!prev?.isEnabled) {
+      updated[id] = { ...prev, lastSyncedAt: nowIso };
+    }
+  }
+  return { ...state, enabled: validEnabled, sources: syncSources(validEnabled, state.notices, updated) };
+}
+export function syncAllEnabledSources(state: Store, nowMs: number = Date.now()): Store {
+  const nowIso = new Date(nowMs).toISOString();
+  const updated: Partial<Record<Source, Partial<SourceState>>> = { ...state.sources };
+  for (const id of state.enabled) {
+    updated[id] = { ...state.sources[id], lastSyncedAt: nowIso };
+  }
+  return { ...state, sources: syncSources(state.enabled, state.notices, updated) };
 }
 export function grantSourcePermissions(state: Store): Store {
   const updated: Partial<Record<Source, Partial<SourceState>>> = { ...state.sources };
@@ -331,9 +374,53 @@ export function resolveConflict(
     conflictHistory: [record, ...state.conflictHistory],
   };
 }
+export function channelSampleFixture(source: 'Slack' | 'Messenger', base: number): Notice {
+  const id = `channel-${source.toLowerCase()}-${crypto.randomUUID()}`;
+  const thoi_gian_nhan = new Date(base).toISOString();
+  const stamp = `${timeOnly(thoi_gian_nhan)} · ${id.slice(-4)}`;
+  const due = new Date(epoch(inputDate(base + 2 * 86400000).slice(0, 10) + 'T21:00')).toISOString();
+  if (source === 'Slack') {
+    return {
+      id,
+      loai: 'lich',
+      khan: false,
+      urgency: 'NORMAL',
+      nguon: 'Slack',
+      nguoi_gui: 'Trợ giảng ITSS (#itss-project)',
+      tieu_de: `Slack · Nộp báo cáo Sprint 2 · ${stamp}`,
+      noi_dung: `Môn ITSS Nhật 2: Các nhóm cập nhật tiến độ Sprint 2 và nộp link bản demo cùng bảng phân công trên kênh #itss-project trước ${formatDate(due)}.\nLưu ý đính kèm kết quả phỏng vấn người dùng lần 2 để trợ giảng nhận xét trước buổi review.`,
+      thoi_gian_nhan,
+      da_doc: false,
+      assignment: {
+        tieu_de: `Nộp báo cáo Sprint 2 · ${stamp}`,
+        mon_hoc: 'ITSS Nhật 2',
+        requirements: `Nộp link demo và kết quả phỏng vấn lần 2 trên Slack trước ${formatDate(due)}.`,
+        thoi_gian: due,
+        nhan: 'bai_tap',
+      },
+    };
+  }
+  return {
+    id,
+    loai: 'thong_bao_chung',
+    khan: false,
+    urgency: 'NORMAL',
+    nguon: 'Messenger',
+    nguoi_gui: 'Nhóm đồ án ITSS',
+    tieu_de: `Messenger · Nhắc họp nhóm tối nay · ${stamp}`,
+    noi_dung: `Mọi người nhớ xem trước slide thuyết trình nhóm mình vừa gửi trong đoạn chat Messenger nhé, 20:30 tối nay họp online 20 phút để chốt demo.`,
+    thoi_gian_nhan,
+    da_doc: false,
+  };
+}
 export function startDemo(state: Store, mode: Store['mode'], enabled: Source[]): Store {
   const validEnabled = SOURCES.filter(s => enabled.includes(s));
-  const next: Store = {...state, onboarded: true, mode, enabled: validEnabled, sources: syncSources(validEnabled, state.notices, state.sources)};
+  const nowIso = new Date(state.createdAt).toISOString();
+  const updated: Partial<Record<Source, Partial<SourceState>>> = { ...state.sources };
+  for (const id of validEnabled) {
+    updated[id] = { ...state.sources[id], lastSyncedAt: state.sources[id]?.lastSyncedAt || nowIso };
+  }
+  const next: Store = {...state, onboarded: true, mode, enabled: validEnabled, sources: syncSources(validEnabled, state.notices, updated)};
   return receive(next, fixtures(state.createdAt));
 }
 export function fireReminders(state: Store, now: number): Store {

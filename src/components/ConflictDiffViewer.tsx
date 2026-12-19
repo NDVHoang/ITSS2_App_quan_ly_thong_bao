@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, Clock3 } from 'lucide-react';
-import { epoch, formatDate } from '../model';
+import { epoch, formatDate, getSourceTrust, sourceLabel } from '../model';
 import type { DeadlineConflict, Source } from '../model';
 
 export type ConflictDiffViewerProps = {
@@ -60,11 +60,13 @@ export function highlightDeadlineSegments(text: string): Array<{ text: string; h
 
 function MiniSourceBadge({ nguon }: { nguon: Source }) {
   const cls = nguon.toLowerCase();
-  const letter = nguon === 'Teams' ? 'T' : nguon === 'Gmail' ? 'M' : nguon === 'Zalo' ? 'Z' : 'e';
+  const letter = nguon === 'Teams' ? 'T' : nguon === 'Gmail' ? 'M' : nguon === 'Zalo' ? 'Z' : nguon === 'eHust' ? 'e' : nguon === 'Slack' ? 'S' : 'Ms';
+  const trust = getSourceTrust(nguon);
   return (
     <span className="source-badge">
       <span aria-hidden="true" className={`source-icon ${cls}`}>{letter}</span>
-      {nguon}
+      {sourceLabel(nguon)}
+      <span className={`trust-pill ${trust}`}>{trust === 'official' ? 'Chính thức' : 'Nhóm lớp'}</span>
     </span>
   );
 }

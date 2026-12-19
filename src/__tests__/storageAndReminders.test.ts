@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SOURCES,
+  channelSampleFixture,
   createStore,
   currentReminderStage,
   fireReminders,
   formatCountdown,
+  getSourceTrust,
+  isOfficialSource,
   nextReminderTrigger,
   reminderTime,
   secondReminderTime,
+  sourceLabel,
+  syncAllEnabledSources,
 } from '../model';
 import { StorageService, hydrateStore, pruneOldGeneralNotices } from '../storage';
 import { formatDeadlineDelta, highlightDeadlineSegments } from '../components/ConflictDiffViewer';
@@ -59,16 +65,36 @@ describe('StorageService, reminders (max 2), and ConflictDiffViewer helpers', ()
     expect(fireReminders(stopped, NOW)).toBe(stopped);
   });
 
-  it('hydrates legacy localStorage JSON smoothly in < 100ms', () => {
-    const legacy = { version: 2, onboarded: true, mode: 'custom', enabled: ['Teams'], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: NOW };
+  it('hydrates legacy 4-source localStorage JSON smoothly with Slack & Messenger defaults in < 100ms', () => {
+    const legacy = { version: 2, onboarded: true, mode: 'custom', enabled: ['Teams', 'eHust'], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: NOW };
     const t0 = performance.now();
     const store = hydrateStore(legacy);
     expect(performance.now() - t0).toBeLessThan(100);
+    expect(SOURCES).toEqual(['Teams', 'Gmail', 'Zalo', 'eHust', 'Slack', 'Messenger']);
+    expect(sourceLabel('eHust')).toBe('eHust (QLĐT)');
+    expect(getSourceTrust('Teams')).toBe('official');
+    expect(getSourceTrust('Slack')).toBe('official');
+    expect(isOfficialSource('eHust')).toBe(true);
+    expect(getSourceTrust('Zalo')).toBe('community');
+    expect(getSourceTrust('Messenger')).toBe('community');
     expect(store.audioEnabled).toBe(true);
     expect(store.pendingConflicts).toEqual([]);
     expect(store.conflictHistory).toEqual([]);
     expect(store.summaryCache).toEqual({});
     expect(store.sources.Teams.isEnabled).toBe(true);
+    expect(store.sources.Slack.isEnabled).toBe(false);
+    expect(store.sources.Slack.lastSyncedAt).toBeNull();
+    expect(store.sources.Messenger.isEnabled).toBe(false);
+    expect(store.sources.Messenger.lastReceivedAt).toBeNull();
+
+    const synced = syncAllEnabledSources(store, NOW + 60000);
+    expect(synced.sources.Teams.lastSyncedAt).toBe(new Date(NOW + 60000).toISOString());
+    expect(synced.sources.Slack.lastSyncedAt).toBeNull();
+
+    const slackSample = channelSampleFixture('Slack', NOW);
+    const messengerSample = channelSampleFixture('Messenger', NOW);
+    expect(slackSample.nguon).toBe('Slack');
+    expect(messengerSample.nguon).toBe('Messenger');
   });
 
   it('recovers valid records instead of losing the session when saved arrays are partially corrupt', () => {

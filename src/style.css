@@ -340,3 +340,17 @@ footer>span:last-child{text-align:right}
 .deadline-mark{background:#fef08a;color:#713f12;padding:0 3px;border-radius:3px;font-weight:700}
 .conflict-history-section{padding:18px;margin-bottom:22px}
 .conflict-history-section .conflict-diff-viewer:last-child{margin-bottom:0}
+
+/* 6-source expansion: Slack/Messenger colors, trust pills, sync button & mobile-safe source filter chips */
+.slack{background:#f3eaf7;color:#7c3a8d}
+.messenger{background:#e8f0fe;color:#2563eb}
+.trust-pill{font-size:8.5px;font-weight:700;padding:1.5px 5px;border-radius:999px;white-space:nowrap;line-height:1.2}
+.trust-pill.official{background:#e4f2eb;color:#1b5f3f}
+.trust-pill.community{background:#eef1f6;color:#526176}
+.setup-header-tools{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.sync-now-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid #c6d8c8;background:#f4f9f5;color:var(--green);font-size:9.5px;font-weight:650;padding:4px 8px;border-radius:6px;min-height:26px;cursor:pointer;white-space:nowrap}
+.sync-now-btn:hover:not(:disabled){background:#e5f2e8}
+.source-filter-chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 4px}
+.source-chip{border:1px solid #d5e0d7;background:#f7faf7;color:#4a5e50;font-size:10px;font-weight:600;padding:4px 8px;border-radius:999px;min-height:28px;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.source-chip:hover{background:#ebf3ec}
+.source-chip.selected{background:var(--green);border-color:var(--green);color:#fff}

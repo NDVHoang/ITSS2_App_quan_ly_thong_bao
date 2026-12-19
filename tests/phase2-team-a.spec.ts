@@ -9,11 +9,11 @@ test('Task 1 & Task 2: Trạng thái nguồn, timestamp HH:mm DD/MM, âm báo kh
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/');
 
-  // Before onboarding: all 4 sources show "Chưa có thông báo" and "Chưa cấp quyền"
-  await expect(page.locator('.source-option').filter({ hasText: 'Chưa có thông báo' })).toHaveCount(4);
+  // Before onboarding: all 6 sources show "Chưa có thông báo" and "Chưa cấp quyền"
+  await expect(page.locator('.source-option').filter({ hasText: 'Chưa có thông báo' })).toHaveCount(6);
   await page.getByLabel('Zalo', { exact: false }).uncheck();
   await page.getByRole('button', { name: 'Cấp quyền mô phỏng', exact: true }).click();
-  await expect(page.locator('.source-perm.granted')).toHaveCount(3);
+  await expect(page.locator('.source-perm.granted')).toHaveCount(5);
 
   // Toggle audio off on S01 and verify persistence across F5
   const audioTopToggle = page.getByRole('button', { name: 'Tắt âm thanh cảnh báo', exact: true });
@@ -22,14 +22,14 @@ test('Task 1 & Task 2: Trạng thái nguồn, timestamp HH:mm DD/MM, âm báo kh
 
   await page.reload();
   await expect(page.getByLabel('Zalo', { exact: false })).not.toBeChecked();
-  await expect(page.locator('.source-perm.granted')).toHaveCount(3);
+  await expect(page.locator('.source-perm.granted')).toHaveCount(5);
   await expect(page.getByRole('button', { name: 'Bật âm thanh cảnh báo', exact: true })).toBeVisible();
 
   // Complete setup -> timestamps formatted as HH:mm DD/MM
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await expect(page).toHaveURL(/#\/s02$/);
   await page.getByRole('link', { name: 'Nguồn tin', exact: true }).click();
-  await expect(page.locator('.source-option').filter({ hasText: 'Teams' })).toContainText(/Gần nhất:\s*\d{2}:\d{2}\s+\d{2}\/\d{2}/);
+  await expect(page.locator('.source-option').filter({ hasText: 'Teams' })).toContainText(/Tin:\s*\d{2}:\d{2}\s+\d{2}\/\d{2}/);
   await expect(page.locator('.source-option').filter({ hasText: 'Zalo' })).toContainText('Chưa có thông báo');
   expect(errors).toEqual([]);
 });
