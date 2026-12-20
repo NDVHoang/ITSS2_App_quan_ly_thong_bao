@@ -25,3 +25,19 @@ export function sourceTime(value?: string) {
   const date = inputDate(epoch(value));
   return `${date.slice(11, 16)} ${date.slice(8, 10)}/${date.slice(5, 7)}`;
 }
+export function formatCountdown(dueIso: string, nowMs: number): { text: string; overdue: boolean } {
+  const dueMs = epoch(dueIso);
+  if (!Number.isFinite(dueMs)) return { text: 'Chưa xác định', overdue: false };
+  const diff = dueMs - nowMs;
+  if (diff <= 0) return { text: 'Quá hạn', overdue: true };
+  const totalMin = Math.max(1, Math.ceil(diff / 60000));
+  if (totalMin < 60) return { text: `còn ${totalMin} phút`, overdue: false };
+  const totalHours = Math.floor(totalMin / 60);
+  const remMin = totalMin % 60;
+  if (totalHours < 24) {
+    return { text: remMin > 0 && totalHours < 3 ? `còn ${totalHours} giờ ${remMin} phút` : `còn ${totalHours} giờ`, overdue: false };
+  }
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  return { text: remHours > 0 ? `còn ${days} ngày ${remHours} giờ` : `còn ${days} ngày`, overdue: false };
+}

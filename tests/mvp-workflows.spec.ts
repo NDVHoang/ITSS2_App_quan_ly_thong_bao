@@ -494,3 +494,133 @@ test('Tiếp nhận API chậm: tắt nguồn trong lúc chờ chặn cả tin, 
   expect((await read(page)).conflicts).toHaveLength(0);
   await expect(page.locator('.phone-banner')).toHaveCount(0);
 });
+
+test('Đối chiếu nằm trong điện thoại, quay lại giữ mục chờ, hạn tự chọn lưu qua F5', async ({page}) => {
+  await start(page);
+  await newTask(page);
+  await page.getByRole('button',{name:'Mở bảng điều khiển mô phỏng'}).click();
+  await page.locator('.phone-simulation').getByText('Gửi tin mâu thuẫn hạn nộp').click();
+  const review = page.getByRole('button',{name:/^Đối chiếu:/});
+  await review.click();
+  const screen = page.locator('.app-shell').getByRole('dialog',{name:'Đối chiếu hạn nộp'});
+  await expect(screen.locator('mark').first()).toBeVisible();
+  expect(await screen.evaluate(el => {
+    const phone = el.closest('.app-shell')!.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return !el.matches(':modal') && r.left >= phone.left && r.top >= phone.top &&
+      r.bottom <= phone.bottom && r.right <= phone.right && el.scrollWidth <= el.clientWidth;
+  })).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await review.click();
+  await screen.getByText('Nhập hạn tự chọn').click();
+  await screen.getByLabel('Hạn tự chọn', {exact:true}).fill('2030-01-08T12:30');
+  await screen.getByText('Lưu hạn tự chọn').click();
+  await page.reload();
+  const state = await read(page);
+  expect(state.tasks[0].thoi_gian).toBe('2030-01-08T05:30:00.000Z');
+  expect(state.conflicts[0].status).toBe('custom');
+});
+
+test('Tin dài có việc cần làm; đánh dấu theo bộ lọc không ảnh hưởng nguồn khác', async ({page}) => {
+  await start(page);
+  await page.getByText('Xem tất cả',{exact:true}).click();
+  await page.getByLabel('Trạng thái đọc').selectOption('unread');
+  await page.getByLabel('Nguồn',{exact:true}).selectOption('Teams');
+  await page.locator('.notification-item').click();
+  await page.getByRole('button',{name:'Tóm tắt nhanh',exact:true}).click();
+  await expect(page.locator('.quick-summary li').first()).toBeVisible();
+  await page.getByLabel('Nguồn',{exact:true}).selectOption('Gmail');
+  await page.getByText('Đánh dấu tất cả đã đọc').click();
+  await page.reload();
+  const data = await read(page);
+  expect(data.notices.find(n=>n.nguon==='Gmail')?.da_doc).toBe(true);
+  expect(data.notices.find(n=>n.nguon==='Zalo')?.da_doc).toBe(false);
+  expect(data.summaryCache['web-assignment'].actionItems.length).toBeGreaterThan(0);
+});
+
+test('Trang chủ không lồng thẻ và form gửi tin mở trong máy', async ({page}) => {
+  await start(page);
+  for (const selector of ['.overview-stats','.suggestions-disclosure','.notifications','.notification-item']) {
+    await expect(page.locator(selector).first()).toHaveCSS('border-radius','0px');
+  }
+  await page.getByRole('button',{name:'Mở bảng điều khiển mô phỏng'}).click();
+  await page.locator('.phone-simulation').getByText('Gửi thông báo tự nhập').click();
+  const form = page.locator('.app-shell').getByRole('dialog',{name:'Gửi thông báo tự nhập'});
+  await expect(form).toBeVisible();
+  expect(await form.evaluate(el=>el.matches(':modal'))).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+});
+
+test('Tin dời lịch không có giờ không được lấy giờ AI kể cả khi thiếu từ khóa hạn', async ({page}) => {
+  await start(page);
+  const task = await newTask(page);
+  await mockDeadlineChange(page,task.id,'2030-01-08T23:59:00+07:00');
+  await custom(page,'Dời lịch','Dời sang ngày 08/01/2030.',task.id);
+  expect((await read(page)).conflicts[0].newDeadline).toBe('');
+  await page.getByRole('button',{name:/^Đối chiếu:/}).click();
+  await expect(page.getByRole('button',{name:'Chấp nhận hạn mới'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Nhập hạn tự chọn'})).toBeEnabled();
+});
+
+test('Nhiệm vụ đã hủy chỉ được xem, kể cả qua đường dẫn sửa trực tiếp', async ({page}) => {
+  await start(page);
+  const task = await newTask(page);
+  await page.goto(`/#/s04/${task.id}`);
+  await page.getByRole('button',{name:'Hủy nhiệm vụ'}).click();
+  await expect(page.getByRole('button',{name:'Chỉnh sửa'})).toBeDisabled();
+  await page.goto(`/#/s03/edit/${task.id}`);
+  await expect(page.getByText(/Nhiệm vụ đã hủy/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Lưu thay đổi'})).toHaveCount(0);
+});
+
+test('Từ lần mở trước không lấy lại tin cũ sau khi tua giờ và tải lại', async ({page}) => {
+  await start(page,true);
+  await newTask(page);
+  await page.getByRole('button',{name:'Tua đến giờ nhắc'}).click();
+  await page.getByRole('region',{name:'Bảng điều khiển mô phỏng'}).getByRole('button',{name:'Gửi thông báo',exact:true}).click();
+  await page.clock.fastForward(6000);
+  await page.reload();
+  await page.clock.fastForward(1000);
+  await page.reload();
+  await page.getByRole('link',{name:'Thông báo',exact:true}).click();
+  await page.getByRole('button',{name:'Tóm tắt',exact:true}).click();
+  await page.getByRole('button',{name:'Từ lần mở trước'}).click();
+  await expect(page.locator('.summary-status')).toContainText('Không có thông báo');
+});
+
+test('Bộ nhớ đầy giữ nguyên bản nháp để thử lưu lại', async ({page}) => {
+  await start(page);
+  const item = (await read(page)).suggestions[0];
+  await page.goto(`/#/s03/new/${item.id}`);
+  await page.getByLabel('Tên nhiệm vụ').fill('Bản nháp cần giữ');
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = write;
+      throw new DOMException('Full','QuotaExceededError');
+    };
+  });
+  await page.getByRole('button',{name:'Lưu nhiệm vụ'}).click();
+  await expect(page.locator('.task-form [role=alert]')).toContainText('Chưa lưu');
+  await expect(page.getByLabel('Tên nhiệm vụ')).toHaveValue('Bản nháp cần giữ');
+  expect((await read(page)).tasks).toHaveLength(0);
+  await page.getByRole('button',{name:'Lưu nhiệm vụ'}).click();
+  await expect(page.locator('.toast')).toBeInViewport({ratio:1});
+  await page.reload();
+  expect((await read(page)).tasks).toMatchObject([{tieu_de:'Bản nháp cần giữ'}]);
+});
+
+test('Tin chỉ chứa khoảng trắng báo lỗi tại chỗ và cho phép sửa', async ({page}) => {
+  await start(page);
+  await page.getByRole('region',{name:'Bảng điều khiển mô phỏng'}).getByRole('button',{name:'Gửi thông báo tự nhập'}).click();
+  const body = page.getByLabel('Nội dung',{exact:true});
+  await body.fill('   ');
+  await page.getByRole('button',{name:'Gửi',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('nội dung');
+  await expect(body).toBeFocused();
+  await body.fill('Lịch học mới');
+  await expect(page.locator('.custom-notice [role=alert]')).toHaveCount(0);
+  expect(await body.evaluate(el=>el.clientWidth >= el.parentElement!.clientWidth-4)).toBe(true);
+});

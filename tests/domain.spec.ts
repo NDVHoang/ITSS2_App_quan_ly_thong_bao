@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { deadlineIn, extractAssignment } from '../src/extraction';
-import { createStore, startDemo, receive, receiveClassified, saveTask, resolveConflict, decisionHistory, fireReminders, reminderSchedule, reminderTime, reminderKey, pendingReminders, epoch, lastReceived, sourceTime, updateTask, loadStore, STORAGE_KEY } from '../src/model';
+import { createStore, startDemo, simulateConflict, receive, receiveClassified, saveTask, resolveConflict, decisionHistory, fireReminders, reminderSchedule, reminderTime, reminderKey, pendingReminders, epoch, lastReceived, sourceTime, updateTask, loadStore, STORAGE_KEY } from '../src/model';
 import type { Notice, Store } from '../src/model';
 
 const received = '2030-01-01T10:00:00+07:00';
@@ -231,4 +231,40 @@ test('Reload tương thích v2 cũ: lựa chọn mặc định, cờ đã nhắc
   } finally {
     if(original)Object.defineProperty(globalThis,'localStorage',original);else Reflect.deleteProperty(globalThis,'localStorage');
   }
+});
+
+test('Hạn tự chọn ghi riêng với hạn đề xuất; không nhận ngày cũ hoặc đề xuất lỗi thời', () => {
+  const original = saved();
+  const changed = notice('change', 'Môn Toán: Bài tập 03, hạn nộp 23h ngày 04/01/2030.');
+  const state = receive(original, [changed]);
+  const conflict = state.conflicts[0];
+  expect(resolveConflict(state, conflict.id, '2029-01-04T09:00', now)).toBe(state);
+  const task = state.tasks[0];
+  const edited = saveTask(state, {...task, priority:'high', thoi_gian:'2030-01-09T15:00'}, true, now);
+  expect(edited.tasks[0].priority).toBe('high');
+  expect(resolveConflict(edited, conflict.id, '2030-01-05T09:00', now)).toBe(edited);
+  const resolved = resolveConflict(state, conflict.id, '2030-01-05T09:00', now);
+  expect(resolved.tasks[0]).toMatchObject({thoi_gian:'2030-01-05T02:00:00.000Z', deadlineVersion:1});
+  expect(decisionHistory(resolved.conflicts, task.id)).toMatchObject([{
+    status:'custom', newDeadline:conflict.newDeadline, resultingDeadline:'2030-01-05T02:00:00.000Z',
+  }]);
+});
+
+test('Mô phỏng lại sau khi giữ hạn tạo đề xuất mới, không lặp mục chờ', () => {
+  const demo = startDemo({...createStore(),createdAt:now}, 'demo', ['Teams','Zalo']);
+  const first = simulateConflict(demo, now);
+  expect(first.conflicts).toHaveLength(1);
+  expect(simulateConflict(first, now).conflicts).toHaveLength(1);
+  const kept = resolveConflict(first,first.conflicts[0].id,false,now);
+  const second = simulateConflict(kept,now);
+  expect(second.conflicts[1].status).toBe('pending');
+  expect(second.conflicts[1].newDeadline).not.toBe(first.conflicts[0].newDeadline);
+});
+
+test('Từ chối cập nhật nhiệm vụ đã hủy hoặc không còn tồn tại', () => {
+  const state = saved();
+  const draft = {...state.tasks[0],tieu_de:'Tên mới'};
+  state.tasks[0].trang_thai = 'da_huy';
+  expect(saveTask(state,draft,true,now)).toBe(state);
+  expect(saveTask(state,{...draft,id:'missing'},true,now)).toBe(state);
 });

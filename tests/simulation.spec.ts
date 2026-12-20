@@ -51,6 +51,10 @@ test('Panel ngoài điện thoại: gửi lặp, phân loại, lưu/bỏ bài t�
     expect(processed.tasks.filter(t => t.thong_bao_goc_id === suggestion.thong_bao_goc_id)).toHaveLength(action === 'Lưu nhiệm vụ' ? 1 : 0);
   }
   await page.evaluate(() => localStorage.setItem('unrelated-demo', 'keep'));
+  page.once('dialog', dialog => dialog.dismiss());
+  await panel.getByRole('button', { name: 'Đặt lại demo', exact: true }).click();
+  expect((await state(page)).tasks).toHaveLength(1);
+  page.once('dialog', dialog => dialog.accept());
   await panel.getByRole('button', { name: 'Đặt lại demo', exact: true }).click();
   await expect(page).toHaveURL(/#\/s01$/);
   await expect.poll(() => page.evaluate(k => localStorage.getItem(k), key)).toBeNull();

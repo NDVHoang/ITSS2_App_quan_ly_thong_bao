@@ -41,6 +41,7 @@ test('Follow-up: một tiêu đề, thống kê đều, banner và toast không 
     await shot(page,name==='Gửi thông báo'?'banner-regular':'banner-urgent');
     await page.clock.fastForward(4500);
   }
+  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('region',{name:'Bảng điều khiển mô phỏng'}).getByRole('button',{name:'Đặt lại demo',exact:true}).click();
   await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
   await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();
@@ -132,6 +133,7 @@ test('Hạn mơ hồ, lỗi tại chỗ, hủy/quay lại và bỏ đề xuất 
 
 test('Bổ sung hạn, sắp xếp, hoàn thành nhanh và đặt lại toàn bộ demo',async({page})=>{
   await skip(page,true);await proposal(page,true);await page.getByLabel('Hạn nộp').fill(inputDate(Date.now()+6*86400000));await page.getByRole('button',{name:'Lưu nhiệm vụ',exact:true}).click();await saveTask(page,'Việc gần hạn');await page.locator('.tasks-disclosure').evaluate((el:HTMLDetailsElement)=>{el.open=true;});await expect(page.locator('.task-row').first()).toContainText('Việc gần hạn');await page.getByRole('button',{name:'Hoàn thành nhanh: Việc gần hạn',exact:true}).click();await expect(page).toHaveURL(/#\/s02$/);await page.locator('.tasks-disclosure').evaluate((el:HTMLDetailsElement)=>{el.open=true;});await expect(page.locator('.task-row.completed')).toHaveCount(1);await page.locator('.tasks-disclosure').evaluate((el:HTMLDetailsElement)=>{el.open=true;});await expect(page.locator('.task-row').last()).toContainText('Việc gần hạn');await page.reload();await page.locator('.tasks-disclosure').evaluate((el:HTMLDetailsElement)=>{el.open=true;});await expect(page.locator('.task-row.completed')).toHaveCount(1);
+  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('region',{name:'Bảng điều khiển mô phỏng'}).getByRole('button',{name:'Đặt lại demo',exact:true}).click();await expect(page).toHaveURL(/#\/s01$/);expect(await storage(page)).toBeNull();await page.getByRole('button',{name:'Để sau',exact:true}).click();expect((await storage(page)).suggestions).toHaveLength(2);await expect(page.locator('.urgent-notification')).toBeVisible({timeout:22000});await noOverflow(page);await shot(page,'s02-home');
 });
 

@@ -7,10 +7,11 @@ interface SimulationControlProps {
   sourcesEnabled: boolean;
   onSimulate: (kind: 'regular' | 'assignment' | 'urgent') => void;
   onReset: () => void;
+  onConflict: () => void;
   onCustom: () => void;
 }
 
-export function SimulationControl({onboarded, teamsEnabled, sourcesEnabled, onSimulate, onReset, onCustom}: SimulationControlProps) {
+export function SimulationControl({onboarded, teamsEnabled, sourcesEnabled, onSimulate, onReset, onConflict, onCustom}: SimulationControlProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -30,10 +31,11 @@ export function SimulationControl({onboarded, teamsEnabled, sourcesEnabled, onSi
       <section id="phone-simulation" className="phone-simulation" role="dialog" aria-labelledby="phone-simulation-title" aria-describedby="phone-simulation-status" onClick={event => event.stopPropagation()}>
         <div className="phone-simulation-heading"><div><h2 id="phone-simulation-title">Mô phỏng</h2><small>Demo — ngoài app</small></div><button ref={closeButton} className="icon-button" aria-label="Đóng bảng mô phỏng" onClick={close}><X size={20}/></button></div>
         <p id="phone-simulation-status">{onboarded ? (teamsEnabled ? 'Gửi từ Teams · Nguồn đang bật.' : 'Teams đang tắt · Thông báo gửi thử sẽ bị lọc.') : 'Hoàn tất thiết lập trong điện thoại để gửi thông báo.'}</p>
-        <div className="simulation-actions"><button className="button secondary" disabled={!onboarded || !sourcesEnabled} onClick={() => run(onCustom)}>Gửi thông báo tự nhập</button>
+        <div className="simulation-actions"><button className="button secondary" disabled={!onboarded || !sourcesEnabled} onClick={() => {close(); onCustom();}}>Gửi thông báo tự nhập</button>
           <button className="button secondary" disabled={!onboarded} onClick={() => run(() => onSimulate('regular'))}><Bell size={18}/>Gửi thông báo</button>
           <button className="button secondary destructive" disabled={!onboarded} onClick={() => run(() => onSimulate('urgent'))}><TriangleAlert size={18}/>Gửi thông báo khẩn cấp</button>
           <button className="button secondary" disabled={!onboarded} onClick={() => run(() => onSimulate('assignment'))}><ListTodo size={18}/>Gửi thông báo bài tập</button>
+          <button className="button secondary" disabled={!onboarded} onClick={() => run(onConflict)}><TriangleAlert size={18}/>Gửi tin mâu thuẫn hạn nộp</button>
           <button className="button text" onClick={() => run(onReset)}><RotateCcw size={18}/>Đặt lại demo</button>
         </div>
       </section>

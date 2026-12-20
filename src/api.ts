@@ -41,8 +41,8 @@ export async function classify(notice: Notice, state: Store): Promise<{notice: N
         const matches = [...state.tasks,...state.suggestions].filter(t=>t.trang_thai!=='da_huy' && code && extracted?.mon_hoc && normalize(t.mon_hoc)===normalize(extracted.mon_hoc) && (t.assignmentCode ?? assignmentCode(t.tieu_de))===code);
         if (matches.length !== 1 || matches[0].id !== targetId) return {notice:{...fallback,canh_bao_ai:'AI đề xuất ghép lịch nhưng chưa đủ môn và mã bài để xác minh. Hạn đã lưu được giữ nguyên; bạn có thể gửi lại với nhiệm vụ được liên kết.'}};
       }
-      const deadline = rawDeadline;
-      const safeValue = field === 'thoi_gian' && deadline.deadlineExcerpt ? deadline.thoi_gian : value;
+      // Only the original notice can supply a deadline. AI can identify the change, not fill in missing time.
+      const safeValue = field === 'thoi_gian' ? rawDeadline.thoi_gian : value;
       return {notice:{...next,loai:'thay_doi_lich',assignment:extracted,...(targetId ? {lich_id:targetId as string} : {})},update:targetId ? {id:targetId as string,field,value:safeValue} : undefined};
     }
     if (result.loai !== 'thong_bao_chung') throw new Error('Loại không hợp lệ');

@@ -100,6 +100,11 @@ test('AI đổi phòng/giờ/hủy cập nhật lịch và giữ lịch sử; kh
   change = {lich_id: id, kieu: 'huy'};
   await custom(page, 'Hủy AI');
   await expect.poll(async () => [...(await state(page)).suggestions, ...(await state(page)).tasks].find(t => t.id === id)?.trang_thai).toBe('da_huy');
+  await page.reload();
+  await expect(page.locator('.suggestion-card')).toHaveCount(count - 1);
+  await page.goto(`/#/s03/new/${id}`);
+  await expect(page.getByText(/đã hủy/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Lưu nhiệm vụ'})).toHaveCount(0);
 });
 
 for (const mode of ['error', 'low-confidence', 'invalid'] as const) {

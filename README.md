@@ -2,6 +2,22 @@
 
 Ứng dụng React + TypeScript + Vite, giao diện tiếng Việt, dữ liệu giả lập và `localStorage`. Trên máy tính, trang web bọc ứng dụng trong khung điện thoại rộng 430 px. Trên điện thoại, ứng dụng chiếm toàn màn hình trình duyệt. Không cần cài app hoặc đăng nhập.
 
+## Demo bản tích hợp
+
+1. Chọn **Để sau** để dùng dữ liệu mẫu. Mở bảng mô phỏng trong điện thoại, chọn **Gửi tin mâu thuẫn hạn nộp**. Bài Công nghệ Web cần đang chờ xác nhận hoặc chưa hoàn thành và nguồn Zalo phải bật.
+2. Chọn **Đối chiếu** ở đầu Trang chủ. So sánh hai nguồn, giữ hạn cũ, chấp nhận hạn mới hoặc nhập hạn tự chọn. Quay lại hoặc nhấn Escape không làm mất đề xuất.
+3. Trong **Thông báo**, lọc theo trạng thái đọc hoặc đánh dấu đã đọc cho toàn bộ kết quả lọc, kể cả các trang khác. Mở tin dài trên 200 ký tự để **Tóm tắt nhanh** ngay trên thiết bị. Tóm tắt theo khoảng thời gian vẫn ưu tiên API.
+4. Trong **Chờ xác nhận**, chọn mức ưu tiên và giờ nhắc. Hạn như `20h thứ sáu tuần sau` tính theo giờ Việt Nam lúc nhận tin. Ngày thiếu năm chỉ hiện gợi ý, không tự lưu.
+
+### Khi gặp sự cố
+
+- **Tin chỉ có ngày:** ứng dụng không dùng giờ do AI suy đoán khi đối chiếu. Chọn **Giữ hạn cũ** hoặc **Nhập hạn tự chọn**. Nếu tin ghi rõ hạn, hãy dùng dạng `Hạn nộp: 20:00 08/01/2030`.
+- **Gửi tin chậm:** bấm **Đóng** hoặc Escape để tiếp tục dùng ứng dụng. Tin vẫn được xử lý. Nếu tắt nguồn trước khi có kết quả, ứng dụng bỏ qua tin đó.
+- **Không lưu được nhiệm vụ:** bản nháp vẫn nằm trong biểu mẫu. Kiểm tra quyền lưu hoặc dung lượng trình duyệt rồi nhấn lưu lại trước khi rời trang. Nhiệm vụ đã hủy chỉ cho xem, đề xuất đã hủy không còn ở **Chờ xác nhận**.
+- **Dữ liệu cũ:** lịch sử đối chiếu được nối lại khi đề xuất của Team A đã chuyển thành nhiệm vụ. Mốc **Từ lần mở trước** dùng cùng đồng hồ với thông báo, kể cả sau khi tua giờ.
+
+Các báo cáo bên dưới là kết quả của bản Team B trước tích hợp.
+
 ## Bản hoàn thiện 7 task — 10/12/2026
 
 Xem [báo cáo bàn giao và bằng chứng kiểm thử](artifacts/MVP_HANDOFF.md). Báo cáo cũ trong `artifacts/TEST_REPORT.md` là lịch sử của đợt phát triển trước.
@@ -15,7 +31,7 @@ Xem [báo cáo bàn giao và bằng chứng kiểm thử](artifacts/MVP_HANDOFF.
 | 3 | Tab **Thông báo**: kết hợp nguồn/mức khẩn/loại, phân trang; mở tin tự đánh dấu đã đọc. Cờ đọc lưu theo ID; bộ lọc chỉ giữ khi màn hình còn mở, reset khi rời trang/reload. Nguyên văn giữ xuống dòng. |
 | 4 | **Gửi thông báo tự nhập**: tiêu đề `Bài tập 03`, nội dung `Môn Toán: Giao bài ngày 01/01/2030. Hạn nộp 23:00 03/01/2030.` sẽ tạo đề xuất. Đổi đoạn hạn thành `nộp trước buổi học sau` hoặc bỏ giờ sẽ để trống hạn. API lỗi vẫn tạo đề xuất bằng quy tắc và lưu cảnh báo. Dùng năm/ngày còn ở tương lai khi tự demo. |
 | 5 | Mở **Chờ xác nhận** → sửa tên/môn/hạn/mốc nhắc → lưu → xem chi tiết. Hủy hoặc rời form không tạo task. Hạn phải hợp lệ và sau giờ demo; lưu liên tiếp không tạo trùng. |
-| 6 | Sau khi lưu task, gửi tin tự nhập, chọn **Liên kết nhiệm vụ (nếu biết)**, nội dung `Hạn nộp mới: 23:00 06/01/2030.`. Mở **Hạn cần đối chiếu** để giữ cũ/nhận mới. Đóng hoặc Escape giữ nguyên hạn và mục chờ. Không liên kết ID thì chỉ ghép môn khớp và mã bài cụ thể khớp duy nhất. Hạn thiếu giờ chỉ cho giữ cũ và bổ sung qua Chỉnh sửa. |
+| 6 | Sau khi lưu task, gửi tin tự nhập, chọn **Liên kết nhiệm vụ (nếu biết)**, nội dung `Hạn nộp mới: 23:00 06/01/2030.`. Mở **Hạn cần đối chiếu** để giữ cũ/nhận mới. Đóng hoặc Escape giữ nguyên hạn và mục chờ. Không liên kết ID thì chỉ ghép môn khớp và mã bài cụ thể khớp duy nhất. Hạn thiếu giờ không thể chấp nhận trực tiếp, cần giữ cũ hoặc tự nhập. |
 | 7 | Trong S03, bật **Nhắc lặp** (mặc định tắt), lưu. Mở `/?interview=1` rồi bấm **Tua đến giờ nhắc** hai lần: lượt đầu theo mốc chọn, lượt hai trước hạn 15 phút. Log được lưu theo task/phiên hạn/lượt; đổi hạn tạo phiên mới. Tắt lặp, hoàn thành, hủy hoặc quá hạn sẽ ngừng các lượt còn lại. |
 
 ### Lịch sử quyết định
@@ -75,7 +91,7 @@ npm run preview -- --port 4173
 - Người phỏng vấn: thêm `?interview=1` trước phần `#` của URL, ví dụ `http://localhost:4173/?interview=1`.
 - Bảng điều khiển phỏng vấn nằm dưới nội dung của app: **Tua đến giờ nhắc** và **Đặt lại demo**. Bảng này không có ở link mặc định.
 - Tua thời gian đến lượt nhắc gần nhất của nhiệm vụ chưa hoàn thành. Đồng hồ mô phỏng cũng được lưu khi tải lại trang.
-- Đặt lại demo xóa dữ liệu của lượt trải nghiệm trên trình duyệt hiện tại và trở lại S01. Không ảnh hưởng trình duyệt của người khác.
+- Đặt lại demo yêu cầu xác nhận trước khi xóa dữ liệu của lượt trải nghiệm trên trình duyệt hiện tại và trở lại S01. Không ảnh hưởng trình duyệt của người khác.
 
 ## Màn hình và điều hướng
 
@@ -83,7 +99,7 @@ npm run preview -- --port 4173
 | --- | --- | --- |
 | S01 | `#/s01` | Chọn Teams, Gmail, Zalo, eHust; nguồn và âm báo tự lưu; cấp quyền mô phỏng hoặc tiếp tục để cấp giả lập cho nguồn chọn; để sau dùng cả bốn nguồn. |
 | S02 | `#/s02` | Thống kê, đề xuất chờ xác nhận, nhiệm vụ đã lưu và 3 thông báo mới nhất. |
-| Thông báo | `#/notifications` | Danh sách thông báo, phân trang 10 tin, sắp xếp mới/cũ, lọc nguồn/loại/mức khẩn, tóm tắt và xem nội dung. |
+| Thông báo | `#/notifications` | Danh sách thông báo, phân trang 10 tin, sắp xếp mới/cũ, lọc nguồn/loại/mức khẩn/trạng thái đọc, tóm tắt và xem nội dung. |
 | S03 | `#/s03/new/:id` hoặc `#/s03/edit/:id` | Cùng một biểu mẫu xác nhận/chỉnh sửa. Báo lỗi cạnh trường, giữ dữ liệu đang nhập, lưu hoặc hủy về đúng nơi mở. |
 | S04 | `#/s04/:id` | Xem chi tiết, chỉnh sửa, đổi trạng thái hoàn thành tại chỗ và về danh sách. |
 
@@ -95,7 +111,7 @@ Thanh điều hướng dưới gồm Trang chủ, Thông báo và Nguồn tin. B
 - Tin từ nguồn bị tắt không được nhận mới. Thông báo và nhiệm vụ đã nhận trước đó vẫn được giữ.
 - Có một bài tập Công nghệ Web với hạn rõ ràng và một bài Tiếng Nhật với hạn “nộp trước buổi học sau”; bài thứ hai để trống hạn cho người dùng bổ sung.
 - Mỗi thông báo sinh tối đa một đề xuất. Lưu hoặc bỏ đề xuất sẽ ghi nhận nó đã được xử lý, tránh sinh lại khi mở thiết lập hoặc tải lại.
-- Mặc định nhắc trước 1 giờ, có thể chọn 1, 2, 8 hoặc 24 giờ. Giờ nhắc bằng hạn nộp trừ mốc đã chọn. Nhắc lặp mặc định tắt; khi bật có tối đa hai lượt mỗi phiên hạn, lượt hai ở hạn trừ 15 phút nếu muộn hơn lượt đầu. Sửa hạn tạo phiên mới; sửa mốc nhắc giữ dấu các lượt đã phát.
+- Mặc định nhắc trước 1 giờ, có thể chọn 30 phút, 1, 2, 8 hoặc 24 giờ. Giờ nhắc bằng hạn nộp trừ mốc đã chọn. Nhắc lặp mặc định tắt; khi bật có tối đa hai lượt mỗi phiên hạn, lượt hai ở hạn trừ 15 phút nếu muộn hơn lượt đầu. Sửa hạn tạo phiên mới; sửa mốc nhắc giữ dấu các lượt đã phát.
 - Các ngày giờ dùng giờ Việt Nam, UTC+7, không phụ thuộc múi giờ của máy phỏng vấn.
 - Hạn nộp phải hợp lệ và sau thời gian hiện tại của demo. Nếu giờ nhắc đã qua nhưng hạn nộp còn ở tương lai, lời nhắc xuất hiện sau khi lưu.
 - Nhiệm vụ chưa hoàn thành được xếp theo hạn gần nhất; nhiệm vụ hoàn thành nằm sau và không được phát lời nhắc.
@@ -121,7 +137,7 @@ npm.cmd test
 Remove-Item Env:DEMO_URL
 ```
 
-Ảnh giao diện được lưu tại `artifacts/screenshots/`. Báo cáo HTML mới nhất ở `playwright-report/index.html`. Kết quả bàn giao được ghi trong `artifacts/TEST_REPORT.md`.
+Ảnh giao diện được lưu tại `artifacts/screenshots/`. Báo cáo HTML mới nhất ở `playwright-report/index.html`. Các báo cáo trong `artifacts/` ghi nhận những lần chạy trước tích hợp.
 
 ## Đưa lên hosting tĩnh
 
@@ -137,7 +153,10 @@ Với hosting có pipeline: build command là `npm ci && npm run build`, output 
 ## Mã nguồn chính
 
 - `src/main.tsx`: bốn màn hình, điều hướng, thao tác và vỏ app mobile.
-- `src/model.ts`: dữ liệu mẫu, lọc nguồn, phân loại khẩn, lưu trữ và bộ nhắc.
+- `src/model.ts`: dữ liệu mẫu, lọc nguồn, phân loại khẩn, đối chiếu hạn và bộ nhắc.
+- `src/storage.ts`: kiểm tra, khôi phục và lưu dữ liệu trình duyệt.
+- `src/extraction.ts`, `src/dates.ts`, `src/deadlineDiff.ts`: trích hạn tiếng Việt, xử lý thời gian và so sánh hạn.
+- `src/summarizer.ts`: tóm tắt trên thiết bị khi xem tin dài hoặc khi API không khả dụng.
 - `src/style.css`: giao diện các màn hình của app.
 - `src/app-frame.css`: khung điện thoại, phần web bọc ngoài và chế độ toàn màn hình trên điện thoại.
 - `tests/demo.spec.ts`: kiểm thử chức năng, điều hướng và dữ liệu.

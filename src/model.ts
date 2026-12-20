@@ -5,44 +5,37 @@ export type { ThongBao, LichHen } from '../server/src/schemas/model';
 import { epoch, inputDate, formatDate, timeOnly, ictTimestamp } from './dates';
 import { assignmentCode, deadlineIn, normalize } from './extraction';
 import type { Assignment } from './extraction';
+import type { NoticeSummary } from './summarizer';
 export { epoch, inputDate, formatDate, timeOnly, sourceTime } from './dates';
 export type Notice = ThongBao & { canh_bao_ai?: string; oldInfo?: string; newInfo?: string; changeField?: 'dia_diem' | 'thoi_gian' | 'trang_thai'; assignment?: Omit<Assignment, 'deadlineExcerpt'> & {deadlineExcerpt?: string} };
-export type Suggestion = LichHen & { mon_hoc: string; requirements: string; deadlineExcerpt?: string; assignmentCode?: string; repeatReminder?: boolean; deadlineNoticeId?: string };
+export const REMINDER_HOURS = [0.5,1,2,8,24] as const;
+export type Priority = 'low' | 'medium' | 'high';
+export type Suggestion = Omit<LichHen,'nhac_truoc_gio'> & { nhac_truoc_gio: 0.5 | LichHen['nhac_truoc_gio']; priority?: Priority; mon_hoc: string; requirements: string; deadlineExcerpt?: string; assignmentCode?: string; repeatReminder?: boolean; deadlineNoticeId?: string };
 export type Delivery = {key: string; round: number; scheduledAt: string; firedAt: string};
 export type Task = Suggestion & { completed: boolean; notifiedFor?: string; reminderReceivedAt?: string; deadlineVersion?: number; reminderDeliveries?: Delivery[]; reminderStoppedFor?: string };
 export type Conflict = {
   id: string; taskId: string; noticeId: string; oldDeadlineNoticeId?: string;
-  oldDeadline: string; newDeadline: string; excerpt: string; status: 'pending' | 'kept' | 'accepted';
+  oldDeadline: string; newDeadline: string; excerpt: string; status: 'pending' | 'kept' | 'accepted' | 'custom';
   // Only an explicit choice has a timestamp. Older and automatically closed conflicts do not.
   confirmedAt?: string; resultingDeadline?: string; previousExcerpt?: string;
 };
 export type Decision = Conflict & {
-  status: 'kept' | 'accepted'; confirmedAt: string; resultingDeadline: string; oldDeadlineNoticeId: string;
+  status: 'kept' | 'accepted' | 'custom'; confirmedAt: string; resultingDeadline: string; oldDeadlineNoticeId: string;
 };
 export function decisionHistory(conflicts: Conflict[], taskId: string): Decision[] {
   return conflicts.filter((c): c is Decision =>
-    c.taskId === taskId && (c.status === 'kept' || c.status === 'accepted') &&
+    c.taskId === taskId && (c.status === 'kept' || c.status === 'accepted' || c.status === 'custom') &&
     !!c.oldDeadlineNoticeId && !!c.confirmedAt && typeof c.resultingDeadline === 'string'
   ).reverse();
 }
 export type Update = {id: string; field: 'dia_diem' | 'thoi_gian' | 'trang_thai'; value: string};
-export type Store = { version: 2; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; permissions: Source[]; soundEnabled: boolean; alertedIds: string[]; conflicts: Conflict[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
+export type Store = { version: 2; summaryCache: Record<string, NoticeSummary>; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; permissions: Source[]; soundEnabled: boolean; alertedIds: string[]; conflicts: Conflict[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
 export const reminderTime = (task: Suggestion) => epoch(task.thoi_gian) - task.nhac_truoc_gio * 3600000;
 export const reminderKey = (task: Suggestion & {deadlineVersion?: number}) => `${epoch(task.thoi_gian)}/${task.deadlineVersion || 0}`;
 export function isUrgent(text: string) { return /đổi phòng|đổi giờ|hủy (?:buổi )?học|nghỉ học/i.test(text); }
-export function createStore(): Store { return {version: 2, onboarded: false, mode: 'demo', enabled: [...SOURCES], permissions: [], soundEnabled: false, alertedIds: [], conflicts: [], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now()}; }
-export function loadStore(): Store {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (data?.version === 2 && ['tasks','notices','suggestions','enabled','consumed'].every(k => Array.isArray(data[k]))) {
-      const state: Store = {...createStore(), ...data, soundEnabled:data.soundEnabled === true, conflicts:Array.isArray(data.conflicts) ? data.conflicts : [], permissions: data.permissions || (data.onboarded ? data.enabled : []), alertedIds: [...new Set([...(data.alertedIds || []), ...data.notices.map((n:Notice) => n.id)])]};
-      state.tasks = state.tasks.map(t => ({...t, reminderDeliveries: t.reminderDeliveries || (t.notifiedFor ? [{key:reminderKey(t), round:1, scheduledAt:new Date(reminderTime(t)).toISOString(), firedAt:t.reminderReceivedAt || new Date().toISOString()}] : []), notifiedFor: t.notifiedFor ? reminderKey(t) : undefined}));
-      return state;
-    }
-  } catch { /* Fresh state also works when storage is unavailable. */ }
-  return createStore();
-}
+export function createStore(): Store { return {version: 2, summaryCache:{}, onboarded: false, mode: 'demo', enabled: [...SOURCES], permissions: [], soundEnabled: false, alertedIds: [], conflicts: [], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now()}; }
+export { loadStore } from './storage';
 export function lastReceived(state: Store, source: Source) {
   return state.notices.filter(n => n.nguon === source).sort((a,b) => epoch(b.thoi_gian_nhan)-epoch(a.thoi_gian_nhan))[0]?.thoi_gian_nhan;
 }
@@ -50,13 +43,29 @@ export function fixtures(base: number): Notice[] {
   const thoi_gian = new Date(epoch(inputDate(base + 2 * 86400000).slice(0, 10) + 'T23:59')).toISOString();
   const thoi_gian_nhan = new Date(base).toISOString();
   return [
-    { id: 'web-assignment', nguoi_gui: '', loai: 'lich', khan: false, nguon: 'Teams', tieu_de: 'Bài tập 03 · Thiết kế giao diện web', noi_dung: `Môn Công nghệ Web: Thiết kế giao diện trang đăng nhập responsive bằng HTML/CSS. Nộp mã nguồn và ảnh chụp trên Teams trước ${formatDate(thoi_gian)}.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Thiết kế giao diện trang đăng nhập', mon_hoc: 'Công nghệ Web', requirements: 'Thiết kế giao diện responsive bằng HTML/CSS. Nộp mã nguồn và ảnh chụp kết quả trên Teams.', thoi_gian} },
-    { id: 'unclear-assignment', nguoi_gui: '', loai: 'lich', khan: false, nguon: 'Gmail', tieu_de: 'Chuẩn bị bài đọc cho buổi tới', noi_dung: 'Môn Tiếng Nhật: Đọc bài 12, ghi lại 10 từ mới và nộp trước buổi học sau.', thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Đọc bài 12 và ghi lại 10 từ mới', mon_hoc: 'Tiếng Nhật', requirements: 'Đọc bài 12 và ghi lại 10 từ mới. Thông báo gốc ghi: “nộp trước buổi học sau”. Hãy xác nhận hạn nộp.', thoi_gian: ''} },
+    { id: 'web-assignment', nguoi_gui: 'Giảng viên Công nghệ Web', loai: 'lich', khan: false, nguon: 'Teams', tieu_de: 'Bài tập 03 · Thiết kế giao diện web', noi_dung: `Môn Công nghệ Web: Sinh viên thực hiện Bài tập 03 thiết kế giao diện trang đăng nhập responsive bằng HTML/CSS thuần (không dùng framework bên ngoài).\nYêu cầu hiển thị chuẩn trên cả màn hình máy tính (1440px) và điện thoại (390px), có kiểm tra hợp lệ ô email/mật khẩu.\nNộp mã nguồn nén .zip kèm 2 ảnh chụp màn hình trên kênh Teams trước ${formatDate(thoi_gian)}. Lưu ý không nhận bài nộp muộn quá 15 phút.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Thiết kế giao diện trang đăng nhập', mon_hoc: 'Công nghệ Web', requirements: 'Thiết kế giao diện responsive bằng HTML/CSS. Nộp mã nguồn và ảnh chụp kết quả trên Teams.', thoi_gian} },
+    { id: 'unclear-assignment', nguoi_gui: 'Giảng viên Tiếng Nhật', loai: 'lich', khan: false, nguon: 'Gmail', tieu_de: 'Chuẩn bị bài đọc cho buổi tới', noi_dung: `Môn Tiếng Nhật: Để chuẩn bị tốt cho tiết luyện đọc và hội thoại tuần tới, sinh viên đọc kỹ Bài 12 trong giáo trình Minna no Nihongo, gạch chân các mẫu ngữ pháp mới.\nGhi lại ít nhất 10 từ mới kèm nghĩa tiếng Việt và 1 câu ví dụ tự đặt cho mỗi từ vào vở bài tập hoặc file PDF.\nSinh viên nộp trước buổi học sau để giảng viên chấm điểm chuyên cần và gọi trình bày trên lớp.`, thoi_gian_nhan, da_doc: false, assignment: {tieu_de: 'Đọc bài 12 và ghi lại 10 từ mới', mon_hoc: 'Tiếng Nhật', requirements: 'Đọc bài 12 và ghi lại 10 từ mới. Thông báo gốc ghi: “nộp trước buổi học sau”. Hãy xác nhận hạn nộp.', thoi_gian: '', deadlineExcerpt: 'nộp trước buổi học sau'} },
     { id: 'zalo-regular', nguoi_gui: '', loai: 'thong_bao_chung', khan: false, nguon: 'Zalo', tieu_de: 'Tài liệu ôn tập đã có trong nhóm', noi_dung: 'Nhóm lớp đã chia sẻ slide ôn tập tuần này. Mọi người xem trong mục Tệp khi thuận tiện nhé.', thoi_gian_nhan, da_doc: false },
     { id: 'ehust-regular', nguoi_gui: '', loai: 'thong_bao_chung', khan: false, nguon: 'eHust', tieu_de: 'Lịch đăng ký học phần học kỳ tới', noi_dung: 'Sinh viên có thể xem kế hoạch đăng ký học phần học kỳ tới trên cổng đào tạo.', thoi_gian_nhan, da_doc: true },
   ];
 }
 export function urgentFixture(base: number): Notice { return {id: 'urgent-room', loai: 'thay_doi_lich', khan: true, nguon: 'Teams', nguoi_gui: 'Giảng viên Công nghệ Web', tieu_de: 'Công nghệ Web · Đổi phòng học', noi_dung: 'Lớp Công nghệ Web sắp bắt đầu, đổi phòng từ D3-301 sang D5-402. Giờ học giữ nguyên.', oldInfo: 'D3-301', newInfo: 'D5-402', thoi_gian_nhan: new Date(base).toISOString(), da_doc: false}; }
+export function simulateConflict(state: Store, now: number): Store {
+  const target = [...state.tasks, ...state.suggestions].find(t => t.thong_bao_goc_id === 'web-assignment' &&
+    t.trang_thai !== 'da_huy' && !('completed' in t && t.completed));
+  if (!target || !state.enabled.includes('Zalo')) return state;
+  const reviews = state.conflicts.filter(c=>c.taskId===target.id && c.oldDeadline===target.thoi_gian);
+  if (reviews.some(c=>c.status==='pending')) return state;
+  const last = reviews.reduce((ms,c)=>Math.max(ms,epoch(c.newDeadline) || 0), now);
+  const due = new Date(Math.max(epoch(target.thoi_gian) || now, last) + 86400000).toISOString();
+  const body = `Bài tập 03 môn Công nghệ Web đổi hạn nộp sang ${formatDate(due)}.`;
+  const notice: Notice = {
+    id:`conflict-${crypto.randomUUID()}`, nguon:'Zalo', nguoi_gui:'Lớp trưởng Công nghệ Web',
+    tieu_de:'Bài tập 03 · Đổi hạn nộp', noi_dung:body, loai:'lich', khan:false,
+    thoi_gian_nhan:new Date(now).toISOString(), da_doc:false, lich_id:target.id,
+  };
+  return receiveClassified(state,notice,{id:target.id,field:'thoi_gian',value:due});
+}
 export function simulationFixture(kind: 'regular' | 'assignment' | 'urgent', base: number): Notice {
   const id = `simulation-${crypto.randomUUID()}`;
   const thoi_gian_nhan = new Date(base).toISOString();
@@ -126,36 +135,47 @@ export function startDemo(state: Store, mode: Store['mode'], enabled: Source[]):
 export function updateTask<T extends Suggestion>(task:T, draft:Suggestion):T {
   const changed = epoch(task.thoi_gian) !== epoch(draft.thoi_gian);
   // A form may have been open while a reminder fired: preserve live delivery/status fields.
-  const {tieu_de,mon_hoc,requirements,thoi_gian,dia_diem,nhac_truoc_gio,repeatReminder,thay_doi,deadlineNoticeId} = draft;
-  return {...task, tieu_de,mon_hoc,requirements,thoi_gian,dia_diem,nhac_truoc_gio,repeatReminder,thay_doi,deadlineNoticeId, ...(changed ? {deadlineVersion:((task as Suggestion & {deadlineVersion?: number}).deadlineVersion || 0)+1, notifiedFor:undefined, reminderReceivedAt:undefined, reminderStoppedFor:undefined} : {})};
+  const {tieu_de,mon_hoc,requirements,thoi_gian,dia_diem,nhac_truoc_gio,repeatReminder,priority,thay_doi,deadlineNoticeId} = draft;
+  return {...task, tieu_de,mon_hoc,requirements,thoi_gian,dia_diem,nhac_truoc_gio,repeatReminder,priority,thay_doi,deadlineNoticeId, ...(changed ? {deadlineVersion:((task as Suggestion & {deadlineVersion?: number}).deadlineVersion || 0)+1, notifiedFor:undefined, reminderReceivedAt:undefined, reminderStoppedFor:undefined} : {})};
 }
 export function saveTask(state: Store, draft: Suggestion, edit: boolean, now: number): Store {
-  if (!draft.tieu_de.trim() || !Number.isFinite(epoch(draft.thoi_gian)) || epoch(draft.thoi_gian) <= now || ![1,2,8,24].includes(draft.nhac_truoc_gio)) return state;
+  if (!draft.tieu_de.trim() || !Number.isFinite(epoch(draft.thoi_gian)) || epoch(draft.thoi_gian) <= now || !REMINDER_HOURS.includes(draft.nhac_truoc_gio)) return state;
   const confirmed = {...draft, tieu_de:draft.tieu_de.trim(), thoi_gian:new Date(epoch(draft.thoi_gian)).toISOString()};
-  if (edit) return {...state, tasks:state.tasks.map(t => t.id === draft.id && t.trang_thai !== 'da_huy' ? updateTask(t, {...confirmed,thay_doi:t.thay_doi,deadlineNoticeId:t.deadlineNoticeId}) : t)};
+  if (edit) {
+    const task = state.tasks.find(t => t.id === draft.id && t.thong_bao_goc_id === draft.thong_bao_goc_id);
+    if (!task || task.trang_thai === 'da_huy') return state;
+    const updated = updateTask(task, {...confirmed, thay_doi:task.thay_doi, deadlineNoticeId:task.deadlineNoticeId});
+    return {...state, tasks:state.tasks.map(t => t === task ? updated : t)};
+  }
   if (!state.suggestions.some(s => s.id === draft.id && s.thong_bao_goc_id === draft.thong_bao_goc_id && s.trang_thai !== 'da_huy') || state.consumed.includes(draft.thong_bao_goc_id) || state.tasks.some(t => t.thong_bao_goc_id === draft.thong_bao_goc_id)) return state;
   const taskId = `task-${draft.thong_bao_goc_id}`;
   return {...state, suggestions:state.suggestions.filter(s => s.id !== draft.id), consumed:[...new Set([...state.consumed, draft.thong_bao_goc_id])],
     conflicts:state.conflicts.map(c => c.taskId === draft.id ? {...c, taskId} : c),
     tasks:[...state.tasks, {...confirmed, id:taskId, completed:false, trang_thai:'da_luu', deadlineVersion:0, reminderDeliveries:[]}]};
 }
-export function resolveConflict(state: Store, id: string, accept: boolean, now: number): Store {
+export function canChangeDeadline(task:Suggestion | undefined, conflict:Conflict) {
+  return !!task && task.trang_thai !== 'da_huy' && !('completed' in task && task.completed) &&
+    (task.thoi_gian === conflict.oldDeadline || epoch(task.thoi_gian) === epoch(conflict.oldDeadline));
+}
+export function resolveConflict(state: Store, id: string, choice: boolean | string, now: number): Store {
+  const custom = typeof choice === 'string';
+  const accept = choice !== false;
   const conflict = state.conflicts.find(c => c.id === id && c.status === 'pending');
   if (!conflict) return state;
   const task = [...state.tasks, ...state.suggestions].find(t => t.id === conflict.taskId);
   if (!task) return accept ? state : {...state, conflicts:state.conflicts.filter(c => c.id !== id)};
-  if (accept && (epoch(task.thoi_gian) !== epoch(conflict.oldDeadline) || task.trang_thai === 'da_huy' ||
-    (task as Task).completed || !Number.isFinite(epoch(conflict.newDeadline)) || epoch(conflict.newDeadline) <= now)) return state;
+  const chosen = epoch(custom ? choice : conflict.newDeadline);
+  if (accept && (!canChangeDeadline(task,conflict) || !Number.isFinite(chosen) || chosen <= now)) return state;
 
   const oldDeadlineNoticeId = conflict.oldDeadlineNoticeId || task.deadlineNoticeId || task.thong_bao_goc_id;
   const previous = state.notices.find(n => n.id === oldDeadlineNoticeId);
   const decision: Decision = {
-    ...conflict, oldDeadlineNoticeId, status: accept ? 'accepted' : 'kept',
-    confirmedAt: ictTimestamp(now), resultingDeadline: accept ? conflict.newDeadline : task.thoi_gian,
+    ...conflict, oldDeadlineNoticeId, status: custom ? 'custom' : accept ? 'accepted' : 'kept',
+    confirmedAt: ictTimestamp(now), resultingDeadline: accept ? new Date(chosen).toISOString() : task.thoi_gian,
     previousExcerpt: previous?.assignment?.deadlineExcerpt || previous?.noi_dung.slice(0, 300),
   };
   const update = <T extends Suggestion>(t:T):T => t.id !== conflict.taskId || !accept ? t : updateTask(t, {
-    ...t, thoi_gian:decision.resultingDeadline, deadlineNoticeId:decision.noticeId,
+    ...t, thoi_gian:decision.resultingDeadline, deadlineNoticeId:custom ? oldDeadlineNoticeId : decision.noticeId,
     thay_doi:[...(t.thay_doi || []), {thong_bao_id:decision.noticeId, truong:'thoi_gian',
       gia_tri_cu:t.thoi_gian, gia_tri_moi:decision.resultingDeadline, luc:decision.confirmedAt}],
   });

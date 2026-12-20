@@ -151,11 +151,6 @@ footer>span:last-child{text-align:right}
 .notice-original-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .original-notice h3, .expanded-notice h3 { overflow-wrap: anywhere; }
 .unread-count { color: var(--muted, #64748b); font-size: 12px; }
-.conflict-list { margin-top: 16px; padding: 16px; }
-.conflict-list button { width: 100%; margin-top: 8px; white-space: normal; overflow-wrap: anywhere; }
-.conflict-dialog section { padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
-.conflict-dialog small, .conflict-dialog strong { display: block; margin: 8px 0; }
-.conflict-dialog .icon-button { float: right; }
 .decision-history { padding: 16px; margin-bottom: 20px; color: #435b50; font-size: 12px; line-height: 1.6; }
 .decision-history .section-title { margin-bottom: 10px; color: var(--dark); }
 .decision-history p { margin: 0; }
