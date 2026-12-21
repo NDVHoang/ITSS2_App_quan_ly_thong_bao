@@ -1,3 +1,4 @@
+import { imminent, relativeMinutes } from '../server/src/time';
 export const SOURCES = ['Teams', 'Gmail', 'Zalo', 'eHust'] as const;
 export type Source = typeof SOURCES[number];
 import type { ThongBao, LichHen } from '../server/src/schemas/model';
@@ -33,7 +34,18 @@ export type Store = { version: 2; summaryCache: Record<string, NoticeSummary>; o
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
 export const reminderTime = (task: Suggestion) => epoch(task.thoi_gian) - task.nhac_truoc_gio * 3600000;
 export const reminderKey = (task: Suggestion & {deadlineVersion?: number}) => `${epoch(task.thoi_gian)}/${task.deadlineVersion || 0}`;
-export function isUrgent(text: string) { return /đổi phòng|đổi giờ|hủy (?:buổi )?học|nghỉ học/i.test(text); }
+export function scheduleChange(text:string) {
+  return /đổi phòng|đổi giờ|hủy (?:buổi )?học|nghỉ học/iu.test(text) && !/(?:không|chưa) (?:có |phải |cần )?(?:đổi|hủy|nghỉ)/iu.test(text);
+}
+export function isUrgent(text: string) {
+  return normalize(text).split(/[.!;]+/u).some(part=>{
+    if (/\?|không (?:cần|phải|có)|tuần (?:sau|tới)|tháng (?:sau|tới)/u.test(part)) return false;
+    if (scheduleChange(part)) return true;
+    const minutes = relativeMinutes(part);
+    return (imminent(part) || (minutes !== undefined && minutes <= 1440)) &&
+      /(?<!\p{L})(?:bắt đầu|vào lớp|giờ học|học bù|học online|họp|kiểm tra|thi|điểm danh|nộp|đóng cổng|tập trung|thuyết trình|hết hạn)(?!\p{L})/u.test(part);
+  });
+}
 export function createStore(): Store { return {version: 2, summaryCache:{}, onboarded: false, mode: 'demo', enabled: [...SOURCES], permissions: [], soundEnabled: false, alertedIds: [], conflicts: [], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now()}; }
 export { loadStore } from './storage';
 export function lastReceived(state: Store, source: Source) {

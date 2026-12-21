@@ -121,3 +121,11 @@ describe('AI routes',()=>{
     expect(askAI).toHaveBeenCalledTimes(1);
   });
 });
+
+it.each(['Học bù lúc 2h ngày mai', 'Tí nữa kiểm tra đầu giờ', 'Lớp chuẩn bị bắt đầu'])('không dùng giờ AI bịa khi tin chưa đủ rõ: %s', async noi_dung=>{
+  vi.mocked(askAI).mockResolvedValueOnce({loai:'lich',khan:true,do_tin_cay:.94,ly_do:'Thông báo lịch',
+    lich:{nhan:'buoi_hoc',tieu_de:'Học bù',thoi_gian:'2026-11-18T02:00:00+07:00'}});
+  const response = await post(createApp(config),'/classify',{...input,noi_dung});
+  expect(response.status).toBe(200);
+  expect((await response.json()).lich.thoi_gian).toBe('');
+});

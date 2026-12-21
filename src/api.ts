@@ -1,6 +1,7 @@
 import type { Notice, Store, LichHen } from './model';
-import { isUrgent, epoch } from './model';
-import { extractAssignment, deadlineIn, assignmentCode, normalize } from './extraction';
+import { uncertainTime } from '../server/src/time';
+import { isUrgent, scheduleChange, epoch } from './model';
+import { extractAssignment, deadlineIn, assignmentCode, normalize, eventTime } from './extraction';
 const base = (import.meta as ImportMeta & {env: Record<string, string | undefined>}).env.VITE_API_BASE_URL;
 export async function post(path: string, input: unknown): Promise<unknown> {
   if (!base) throw new Error('Chưa cấu hình API');
@@ -12,10 +13,19 @@ function record(value: unknown): value is Record<string, unknown> { return typeo
 function iso(value: unknown): value is string { return typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(epoch(value)); }
 export async function classify(notice: Notice, state: Store): Promise<{notice: Notice; update?: {id: string; field: 'dia_diem' | 'thoi_gian' | 'trang_thai'; value: string}}> {
   const linked = state.tasks.find(t=>t.id===notice.lich_id && !t.completed && t.trang_thai !== 'da_huy');
-  const rawDeadline = deadlineIn(`${notice.tieu_de}\n${notice.noi_dung}`, notice.thoi_gian_nhan);
+  const text = `${notice.tieu_de}\n${notice.noi_dung}`.normalize('NFC');
+  const rawDeadline = deadlineIn(text, notice.thoi_gian_nhan);
   const extracted = extractAssignment(notice) || (linked && rawDeadline.deadlineExcerpt ? {tieu_de:linked.tieu_de, mon_hoc:linked.mon_hoc, requirements:notice.noi_dung, ...rawDeadline, assignmentCode:linked.assignmentCode, nhan:linked.nhan} : undefined);
-  const urgent = isUrgent(`${notice.tieu_de} ${notice.noi_dung}`);
-  const fallback: Notice = {...notice, assignment:extracted, loai:extracted ? 'lich' : urgent ? 'thay_doi_lich' : 'thong_bao_chung', khan:urgent};
+  const change = scheduleChange(normalize(text));
+  const due = epoch(extracted?.thoi_gian || '') - epoch(notice.thoi_gian_nhan);
+  const urgent = isUrgent(text) || (due > 0 && due <= 86400000);
+  const event = !change && !extracted && (urgent || uncertainTime(text) || eventTime(text,notice.thoi_gian_nhan)) &&
+    /(?<!\p{L})(?:lớp|buổi học|học bù|họp|kiểm tra|thi|điểm danh|tập trung|thuyết trình)(?!\p{L})/iu.test(text) && !/\?|không (?:cần|phải|có|đổi)/iu.test(text);
+  const assignment = extracted || (event ? {
+    tieu_de:notice.tieu_de, mon_hoc:'', requirements:notice.noi_dung, deadlineExcerpt:notice.noi_dung,
+    thoi_gian:eventTime(text,notice.thoi_gian_nhan), nhan:/kiểm tra|(?<!\p{L})thi(?!\p{L})/iu.test(text) ? 'thi' as const : 'buoi_hoc' as const,
+  } : undefined);
+  const fallback: Notice = {...notice, assignment, loai:assignment ? 'lich' : change ? 'thay_doi_lich' : 'thong_bao_chung', khan:urgent};
   let warning = 'Không thể phân loại bằng AI. Đang dùng phân loại dự phòng; hãy đối chiếu tin gốc và xác nhận hạn trước khi lưu.';
   try {
     const result = await post('classify', {...notice, thoi_gian_hien_tai:new Date(Date.now()+state.clockOffset).toISOString(), lich_hien_co:[...state.suggestions,...state.tasks].filter(t=>t.trang_thai!=='da_huy' && Number.isFinite(Date.parse(t.thoi_gian))).map(({id,tieu_de,mon_hoc,thoi_gian,dia_diem})=>({id,tieu_de,mon_hoc,thoi_gian,dia_diem}))});
@@ -25,9 +35,9 @@ export async function classify(notice: Notice, state: Store): Promise<{notice: N
     if (result.loai === 'lich') {
       const l = result.lich;
       if (!record(l) || typeof l.tieu_de !== 'string' || !l.tieu_de.trim() || !(l.thoi_gian === '' || iso(l.thoi_gian)) || (l.mon_hoc !== undefined && typeof l.mon_hoc !== 'string') || (l.dia_diem !== undefined && typeof l.dia_diem !== 'string') || !['bai_tap','thi','buoi_hoc','khac'].includes(String(l.nhan))) throw new Error('Lịch không hợp lệ');
-      const deadline = rawDeadline;
       const isAssignment = !!extracted || l.nhan === 'bai_tap';
-      return {notice:{...next,loai:'lich',assignment:{tieu_de:l.tieu_de,mon_hoc:typeof l.mon_hoc==='string'?l.mon_hoc:'',thoi_gian:isAssignment ? deadline.thoi_gian : l.thoi_gian,deadlineExcerpt:deadline.deadlineExcerpt,assignmentCode:extracted?.assignmentCode,dia_diem:typeof l.dia_diem==='string'?l.dia_diem:undefined,nhan:l.nhan as LichHen['nhan'],requirements:notice.noi_dung}}};
+      const thoi_gian = isAssignment ? rawDeadline.thoi_gian : uncertainTime(text) ? '' : l.thoi_gian;
+      return {notice:{...next,loai:'lich',assignment:{tieu_de:l.tieu_de,mon_hoc:typeof l.mon_hoc==='string'?l.mon_hoc:'',thoi_gian,deadlineExcerpt:rawDeadline.deadlineExcerpt || (!isAssignment ? text : ''),assignmentCode:extracted?.assignmentCode,dia_diem:typeof l.dia_diem==='string'?l.dia_diem:undefined,nhan:l.nhan as LichHen['nhan'],requirements:notice.noi_dung}}};
     }
     if (result.loai === 'thay_doi_lich') {
       const c = result.thay_doi;

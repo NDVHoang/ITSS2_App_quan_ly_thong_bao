@@ -47,7 +47,7 @@ test('Âm khẩn render thực: sáu nhịp, đổi cao độ, khoảng nghỉ r
   });
   await enableSound(page);
   await page.getByRole('region',{name:'Bảng điều khiển mô phỏng',exact:true}).getByRole('button',{name:'Gửi thông báo khẩn cấp',exact:true}).click();
-  await expect(page.locator('.phone-banner.banner-urgent')).toBeVisible();
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   const result=await page.evaluate('window.renderUrgentAlert()') as {pulses:{rms:number;frequency:number}[];gaps:{rms:number}[];whole:{peak:number}};
   expect(result.pulses).toHaveLength(6);
   for(const [i,pulse] of result.pulses.entries()) {

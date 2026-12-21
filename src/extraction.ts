@@ -1,3 +1,4 @@
+import { clockOptions, relativeMinutes } from '../server/src/time';
 import { epoch, inputDate } from './dates';
 
 export type Assignment = { tieu_de: string; mon_hoc: string; requirements: string; thoi_gian: string; deadlineExcerpt: string; assignmentCode?: string; dia_diem?: string; nhan?: 'bai_tap' | 'thi' | 'buoi_hoc' | 'khac' };
@@ -14,7 +15,7 @@ function calendarIn(text: string, receivedAt: string, partialOnly = false) {
   const received = epoch(receivedAt);
   const today = inputDate(received).slice(0, 10);
   const dates = [...text.matchAll(/(?<![\p{L}\d/-])(?:(\d{1,2})\s*[/-]\s*(\d{1,2})(?:\s*[/-]\s*(\d+))?|ngày\s*(\d{1,2})(?:\s*tháng\s*(\d{1,2})(?:\s*năm\s*(\d+))?)?)(?![\p{L}\d/-])/giu)];
-  const relative = [...text.matchAll(/(?<!\p{L})(hôm nay|ngày mai|mai|ngày kia)(?!\p{L})/giu)];
+  const relative = [...text.matchAll(/(?<!\p{L})(hôm nay|(?:sáng|trưa|chiều|tối|đêm)\s+nay|ngày mai|mai|ngày kia)(?!\p{L})/giu)];
   const weekdays = [...text.matchAll(/(?<![\p{L}\d])(?:thứ\s*([2-7]|hai|ba|tư|năm|sáu|bảy)|t([2-7])|chủ\s*nhật|cn)(?:\s*tuần\s*(này|sau|tới))?(?![\p{L}\d])/giu)];
   if (dates.length + relative.length + weekdays.length !== 1) return '';
   if (dates.length) {
@@ -27,7 +28,7 @@ function calendarIn(text: string, receivedAt: string, partialOnly = false) {
   if (partialOnly || !today) return '';
   if (relative.length) {
     const day = normalize(relative[0][1]);
-    return inputDate(received + (day === 'hôm nay' ? 0 : day === 'ngày kia' ? 2 : 1) * 86400000).slice(0, 10);
+    return inputDate(received + (day.endsWith(' nay') ? 0 : day === 'ngày kia' ? 2 : 1) * 86400000).slice(0, 10);
   }
   const [, name, short, week] = weekdays[0];
   const target = name || short;
@@ -39,18 +40,21 @@ function calendarIn(text: string, receivedAt: string, partialOnly = false) {
 }
 
 function clockIn(text: string) {
-  const clocks = [...text.matchAll(/(?<![\p{L}\d:/-])(\d{1,2})\s*(?::(\d{2})|(?:h|giờ)(?:\s*(\d{2})(?![\d/-]))?(?!\s*\d+(?![\d/-])))(?:\s*phút)?(?:\s*(sáng|trưa|chiều|tối|đêm|am|pm))?(?![\p{L}\d:])/giu)];
-  if (clocks.length !== 1) return '';
-  const [, h, mm, minutes, suffix] = clocks[0];
-  let hour = Number(h);
-  if (suffix) {
-    const period = normalize(suffix);
-    if (hour < 1 || hour > 12) return '';
-    if (period === 'trưa' && hour < 11) return '';
-    if (period === 'sáng' || period === 'am') hour %= 12;
-    else if (period !== 'trưa') hour = hour % 12 + 12;
-  }
-  return `${String(hour).padStart(2, '0')}:${mm || minutes || '00'}`;
+  const clocks = clockOptions(text);
+  return clocks.length === 1 ? clocks[0] : '';
+}
+
+export function timeChoices(text:string, receivedAt:string) {
+  const clocks = clockOptions(text);
+  if (clocks.length !== 2) return [];
+  const date = calendarIn(text,receivedAt);
+  return clocks.map(clock=>({clock, date: Number.isFinite(epoch(`${date}T${clock}`)) ? date : ''}));
+}
+
+export function eventTime(text:string, receivedAt:string) {
+  const minutes = relativeMinutes(text);
+  const ms = minutes === undefined ? epoch(`${calendarIn(text,receivedAt)}T${clockIn(text)}`) : epoch(receivedAt)+minutes*60000;
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : '';
 }
 
 // Only for an explicit confirmation action; never populate Assignment.thoi_gian from this.
@@ -69,7 +73,7 @@ export function suggestDeadline(excerpt: string, receivedAt: string): string {
 }
 
 export function deadlineIn(text: string, receivedAt: string): {deadlineExcerpt: string; thoi_gian: string} {
-  const marker = /(?<!\p{L})(?:gia\s+hạn|hạn(?:\s*(?:chót|nộp))?|deadline|nộp(?=[^.!?\n;]*?(?:trước|chậm nhất|vào|lúc|đến|ngày|thứ|tuần|hôm nay|mai|\d+h|\d+:\d|:)))(?!\p{L})/iu;
+  const marker = /(?<!\p{L})(?:gia\s+hạn|hạn(?:\s*(?:chót|nộp))?|deadline|nộp(?=[^.!?\n;]*?(?:trước|chậm nhất|vào|lúc|đến|ngày|thứ|tuần|hôm nay|mai|sau [0-9]|phút nữa|lát nữa|t[íý] nữa|chút nữa|\d+h|\d+:\d|:)))(?!\p{L})/iu;
   const clauses = text.normalize('NFC').split(/[;!?]|\.(?!\d)|\n(?![ \t]*(?:\d|ngày|lúc|thứ|hôm|mai|trước))/u);
   const result = {deadlineExcerpt: '', thoi_gian: ''};
   for (const clause of clauses) {
@@ -77,9 +81,9 @@ export function deadlineIn(text: string, receivedAt: string): {deadlineExcerpt: 
     if (!match) continue;
     const excerpt = clause.slice(match.index).split(/(?:ngày\s+)?(?:giao|đăng|phát|ra đề)(?!\p{L})/iu)[0].trim();
     if (!result.deadlineExcerpt || (!/\d/.test(result.deadlineExcerpt) && /\d/.test(excerpt)) ||
-        (calendarIn(excerpt, receivedAt, true) && clockIn(excerpt))) result.deadlineExcerpt = excerpt;
+        (calendarIn(excerpt, receivedAt, true) && clockIn(excerpt)) || clockOptions(excerpt).length === 2) result.deadlineExcerpt = excerpt;
     const iso = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?(?![\w.:+-])/.exec(excerpt);
-    const value = iso?.[0] ?? `${calendarIn(excerpt, receivedAt)}T${clockIn(excerpt)}`;
+    const value = iso?.[0] ?? eventTime(excerpt, receivedAt);
     const ms = epoch(value);
     if (Number.isFinite(ms)) return {deadlineExcerpt: excerpt, thoi_gian: new Date(ms).toISOString()};
   }

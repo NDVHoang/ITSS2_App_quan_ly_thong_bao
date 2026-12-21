@@ -15,7 +15,7 @@ import type { Summary } from './api';
 import { unlockSound, playUrgentSound } from './sound';
 import { formatCountdown } from './dates';
 import { formatDeadlineDelta, highlightDeadlineSegments } from './deadlineDiff';
-import { suggestDeadline } from './extraction';
+import { suggestDeadline, timeChoices } from './extraction';
 import { persistStore } from './storage';
 import { summarizeBatchLocal, summarizeNoticeLocal } from './summarizer';
 import type { NoticeSummary } from './summarizer';
@@ -31,6 +31,20 @@ const previousOpening = readPreviousOpening();
 const interview = new URLSearchParams(location.search).get('interview') === '1';
 const sourceClass = (nguon: Source) => nguon.toLowerCase();
 function SourceIcon({nguon}: {nguon: Source}) { return <span aria-hidden="true" className={`source-icon ${sourceClass(nguon)}`}>{nguon === 'Teams' ? 'T' : nguon === 'Gmail' ? 'M' : nguon === 'Zalo' ? 'Z' : 'e'}</span>; }
+function PhoneBanner({notice,onOpen,onDismiss}: {notice:Notice; onOpen:()=>void; onDismiss:()=>void}) {
+  const sender = notice.nguoi_gui.trim();
+  return <div className="phone-banner" role={notice.khan ? 'alert' : 'status'} aria-label="Thông báo hệ thống mô phỏng" aria-atomic="true">
+    <button type="button" className="banner-open" onClick={onOpen} aria-label={`Mở thông báo từ ${notice.nguon}: ${sender ? `${sender} · ` : ''}${notice.tieu_de}`}>
+      <SourceIcon nguon={notice.nguon}/>
+      <span className="banner-copy">
+        <span className="banner-source">{notice.nguon}<small>bây giờ</small></span>
+        <strong>{sender || notice.tieu_de}</strong>
+        <span className="banner-preview">{sender && notice.tieu_de !== sender && <b>{notice.tieu_de} · </b>}{notice.noi_dung}</span>
+      </span>
+    </button>
+    <button type="button" className="banner-close" aria-label="Đóng thông báo" onClick={onDismiss}><X size={15} aria-hidden="true"/></button>
+  </div>;
+}
 function Badge({nguon}: {nguon: Source}) { return <span className="source-badge"><SourceIcon nguon={nguon}/>{nguon}</span>; }
 function SectionTitle({icon: Icon, tieu_de, count, children}: {icon: LucideIcon; tieu_de: string; count?: number; children?: React.ReactNode}) { return <div className="section-title"><div><Icon size={19}/><h2>{tieu_de}</h2>{count !== undefined && <span className="count">{count}</span>}</div>{children}</div>; }
 function Empty({children}: {children: React.ReactNode}) { return <div className="empty"><CircleCheck size={28}/><p>{children}</p></div>; }
@@ -82,8 +96,12 @@ function App() {
   const wasOnboarded = useRef(data.onboarded);
   const [banners, setBanners] = useState<Notice[]>([]);
   const banner = banners[0];
+  const dismissBanner = React.useCallback((id:string) => {
+    setBanners(queue => queue[0]?.id === id ? queue.slice(1) : queue);
+  }, []);
   const visibleData = {...data, notices: data.notices.filter(n => !banners.some(b => b.id === n.id)), suggestions: data.suggestions.filter(s => s.trang_thai !== 'da_huy' && !banners.some(b => b.id === s.thong_bao_goc_id))};
   const mainRef = useRef<HTMLElement>(null);
+  const phoneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const screen = route.split('/')[1];
   const go = (path: string) => { if (location.hash.slice(1) !== path) location.hash = path; else { setRoute(path); scrollRef.current?.scrollTo(0,0); } };
@@ -121,9 +139,9 @@ function App() {
   }, [data.notices, data.onboarded]);
   useEffect(() => {
     if (!banner) return;
-    const timer = setTimeout(() => setBanners(prev => prev.slice(1)), 5000);
+    const timer = setTimeout(() => dismissBanner(banner.id), 5000);
     return () => clearTimeout(timer);
-  }, [banner]);
+  }, [banner,dismissBanner]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 2500); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => {
     if (screen !== 's02' || !data.onboarded) return;
@@ -165,6 +183,7 @@ function App() {
     if (!data.onboarded) return;
     setData(prev => receive(prev, [simulationFixture(kind, Date.now() + prev.clockOffset)]));
     go('/s02');
+    phoneRef.current?.scrollIntoView({block:'nearest',behavior:'instant'});
     if (!data.enabled.includes('Teams')) message('Nguồn Teams đang tắt. Thông báo mô phỏng đã được lọc.');
   };
   const demoConflict = () => {
@@ -175,7 +194,7 @@ function App() {
       return;
     }
     go('/s02');
-    scrollRef.current?.scrollIntoView({block:'nearest'});
+    phoneRef.current?.scrollIntoView({block:'nearest',behavior:'instant'});
   };
   const sendCustom = async (fields: {nguon:Source;nguoi_gui:string;tieu_de:string;noi_dung:string;lich_id?:string}) => {
     const currentGeneration = generation.current;
@@ -197,7 +216,7 @@ function App() {
     screenTrigger.current = trigger instanceof HTMLButtonElement ? trigger : null;
     customSession.current++;
     setCustomOpen(true);
-    scrollRef.current?.scrollIntoView({block:'nearest'});
+    phoneRef.current?.scrollIntoView({block:'nearest',behavior:'instant'});
   };
   useLayoutEffect(() => {
     if (!activeConflict && !customOpen && screenTrigger.current) {
@@ -248,10 +267,12 @@ function App() {
     <div className={`phone-frame screen-${screen}`}>
 
       <div className="device-status" aria-hidden="true"><strong>{timeOnly(new Date(Date.now()+data.clockOffset).toISOString())}</strong><span className="device-camera"/><div><Signal size={14}/><Wifi size={14}/><BatteryFull size={18}/></div></div>
-      <div className="app-shell">
+      <div className="app-shell" ref={phoneRef}>
+      {banner && !activeConflict && !customOpen && <PhoneBanner key={banner.id} notice={banner}
+        onDismiss={()=>dismissBanner(banner.id)}
+        onOpen={()=>{dismissBanner(banner.id); go(`/notifications/${banner.id}`);}}/>}
       <div className="phone-content" inert={!!activeConflict || customOpen}><header className="topbar"><a href={data.onboarded ? '#/s02' : '#/s01'} className="mobile-brand"><span><BookOpen size={21}/></span>nhịp học.</a><span className="demo-label"><span/>Dữ liệu mô phỏng</span></header>
       {toast && !activeConflict && !customOpen && <div className="toast" role="status"><CircleCheck size={19}/><span>{toast}</span><button aria-label="Đóng thông báo trạng thái" onClick={() => setToast('')}><X size={16}/></button></div>}
-      {banner && <div key={banner.id} className={`phone-banner ${banner.khan ? 'banner-urgent' : ''}`} role={banner.khan ? 'alert' : 'status'} aria-label="Thông báo hệ thống mô phỏng"><div className="banner-source"><SourceIcon nguon={banner.nguon}/><span>{banner.nguon}</span>{banner.khan && <TriangleAlert size={17}/>}<small>bây giờ</small></div><strong>{banner.nguoi_gui || `Thông báo từ ${banner.nguon}`}</strong><b>{banner.tieu_de}</b><p>{banner.noi_dung}</p></div>}
       <div className="app-scroll" ref={scrollRef}><main tabIndex={-1} ref={mainRef}>
         {soundError && screen !== 's01' && <p className="hint" role="status">{soundError}</p>}{storageError && <p className="inline-error" role="alert">Trình duyệt không cho lưu dữ liệu. Dữ liệu hiện tại chỉ giữ đến khi tải lại trang.</p>}
         {screen==='s02' && data.conflicts.some(c=>c.status==='pending') && <section className="conflict-list" aria-label="Hạn cần đối chiếu"><h2>Hạn cần đối chiếu</h2>{data.conflicts.filter(c=>c.status==='pending').map(c=><button className="review-link-row" key={c.id} onClick={event=>{screenTrigger.current=event.currentTarget;setConflictId(c.id);}}>Đối chiếu: {[...data.tasks,...data.suggestions].find(t=>t.id===c.taskId)?.tieu_de || c.taskId}<ChevronRight aria-hidden="true" size={18}/></button>)}</section>}
@@ -385,6 +406,23 @@ function NotificationFeed({data,preview=false,initialOpen=null,onRead,onOpenAll}
   {data.notices.length > 0 && <button className="button text" onClick={resetFilters}>Xóa bộ lọc</button>}</div>}</div>{!preview && filteredNotices.length > 0 && <nav className="notification-pagination" aria-label="Phân trang thông báo"><button className="button secondary" disabled={currentPage===1} onClick={()=>changePage(currentPage-1)}>Trước</button><span role="status">Trang {currentPage}/{pageCount} · {filteredNotices.length} tin</span><button className="button secondary" disabled={currentPage===pageCount} onClick={()=>changePage(currentPage+1)}>Sau</button></nav>}<div className="notification-foot"><span className="live-dot"/>Cập nhật từ các nguồn đã bật</div></section></>;
 }
 function Original({notice}: {notice?:Notice}) { return notice ? <div className="original-notice"><div><MessageSquare size={17}/><strong>Thông báo gốc</strong><Badge nguon={notice.nguon}/></div><h3>{notice.tieu_de}</h3><QuickSummary key={notice.id} notice={notice}/><p className="notice-original-text">{notice.noi_dung}</p>{notice.canh_bao_ai && <p className="ai-warning">{notice.canh_bao_ai}</p>}<small>Nhận lúc {formatDate(Date.parse(notice.thoi_gian_nhan))}</small></div> : null; }
+function TimeChoices({excerpt,receivedAt,value,now,onChange}: {
+  excerpt:string; receivedAt:string; value:string; now:number; onChange:(value:string)=>void;
+}) {
+  const options = timeChoices(excerpt,receivedAt);
+  if (!options.length) return null;
+  const date = inputDate(epoch(value)).slice(0,10) || options[0].date;
+  return <div className="time-choices" role="group" aria-label="Chọn giờ Việt Nam">
+    <p>Tin chưa rõ buổi. {date ? 'Chọn giờ phù hợp:' : 'Hãy nhập ngày và giờ. Hai cách hiểu:'}</p>
+    {options.map(({clock})=>{
+      const local = `${date}T${clock}`;
+      return date ? <button key={clock} type="button" className="button secondary"
+        disabled={epoch(local)<=now} aria-pressed={epoch(local)===epoch(value)} onClick={()=>onChange(local)}>{clock}</button>
+        : <strong key={clock}>{clock}</strong>;
+    })}
+  </div>;
+}
+
 function TaskForm({item,notice,edit,now,onSave,onCancel,onDrop}: {item:Suggestion;notice?:Notice;edit:boolean;now:number;onSave:(draft:Suggestion)=>string | undefined;onCancel:()=>void;onDrop:()=>void}) {
   const suggested = !item.thoi_gian && item.deadlineExcerpt && notice ? suggestDeadline(item.deadlineExcerpt,notice.thoi_gian_nhan) : '';
   const [draft,setDraft] = useState<Suggestion>({...item,priority:item.priority || 'medium'}); const submitting = useRef(false); const [errors,setErrors] = useState<Record<string,string>>({});
@@ -399,6 +437,8 @@ function TaskForm({item,notice,edit,now,onSave,onCancel,onDrop}: {item:Suggestio
       {Object.entries(priorityNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select>
     <label htmlFor="thoi_gian">Hạn nộp <span className="required">*</span></label><input id="thoi_gian" type="datetime-local" value={draft.thoi_gian ? inputDate(epoch(draft.thoi_gian)) : ''} onChange={e=>set('thoi_gian',e.target.value ? e.target.value : '')} aria-invalid={!!errors.thoi_gian} aria-describedby="deadline-help deadline-error"/><p id="deadline-help" className={draft.thoi_gian ? "hint" : "hint needs-date"}>{!item.thoi_gian?'Thông báo chưa có hạn rõ ràng. Hãy tự bổ sung ngày và giờ.':'Đối chiếu với thông báo gốc và sửa nếu cần.'} Giờ Việt Nam (UTC+7).</p>
+    {!item.thoi_gian && notice && <TimeChoices excerpt={item.deadlineExcerpt || notice.noi_dung}
+      receivedAt={notice.thoi_gian_nhan} value={draft.thoi_gian} now={now} onChange={value=>set('thoi_gian',value)}/>}
     {suggested && !draft.thoi_gian && epoch(suggested)>now && <button className="button secondary" type="button" onClick={()=>set('thoi_gian',suggested)}>
       Tin thiếu năm. Dùng {formatDate(suggested)}
     </button>}
@@ -565,6 +605,8 @@ function ConflictScreen({conflict,data,onChoose,onClose}: {
       <label htmlFor="custom-deadline">Hạn tự chọn</label>
       <input autoFocus id="custom-deadline" type="datetime-local" value={value} required aria-describedby="custom-hint"
         onChange={e=>{setValue(e.target.value);setError('');}}/>
+      {!conflict.newDeadline && incoming && <TimeChoices excerpt={conflict.excerpt} receivedAt={incoming.thoi_gian_nhan}
+        value={value} now={now} onChange={time=>{setValue(time);setError('');}}/>}
       <small id="custom-hint">Giờ Việt Nam{suggested && ' · Tin thiếu năm, hãy kiểm tra năm gợi ý.'}</small>
       {error && <p role="alert" className="inline-error">{error}</p>}
       <button className="button primary" disabled={!editable}>Lưu hạn tự chọn</button>

@@ -9,6 +9,12 @@
 3. Trong **Thông báo**, lọc theo trạng thái đọc hoặc đánh dấu đã đọc cho toàn bộ kết quả lọc, kể cả các trang khác. Mở tin dài trên 200 ký tự để **Tóm tắt nhanh** ngay trên thiết bị. Tóm tắt theo khoảng thời gian vẫn ưu tiên API.
 4. Trong **Chờ xác nhận**, chọn mức ưu tiên và giờ nhắc. Hạn như `20h thứ sáu tuần sau` tính theo giờ Việt Nam lúc nhận tin. Ngày thiếu năm chỉ hiện gợi ý, không tự lưu.
 
+### Cách hiểu giờ trong tin nhắn
+
+- `2h ngày mai` chưa rõ buổi. Chọn `02:00` hoặc `14:00` trong biểu mẫu xác nhận hoặc khi nhập hạn tự chọn. Nếu thiếu ngày, hãy nhập cả ngày và giờ. Ứng dụng không tự lưu giờ đoán.
+- `2h chiều nay` là 14:00 hôm nay theo giờ Việt Nam. `Sau 2h` và `15 phút nữa` tính từ lúc nhận tin.
+- `Lát nữa kiểm tra`, `tí nữa điểm danh` hoặc `lớp chuẩn bị bắt đầu` có thể cần chú ý ngay nhưng không tự sinh giờ hẹn. `Chuẩn bị tài liệu cho tuần sau` không mặc nhiên là tin khẩn.
+
 ### Khi gặp sự cố
 
 - **Tin chỉ có ngày:** ứng dụng không dùng giờ do AI suy đoán khi đối chiếu. Chọn **Giữ hạn cũ** hoặc **Nhập hạn tự chọn**. Nếu tin ghi rõ hạn, hãy dùng dạng `Hạn nộp: 20:00 08/01/2030`.
@@ -167,7 +173,7 @@ Tài liệu giải pháp 3 trang đính kèm là cơ sở cho hai nhóm chức n
 
 Xem [server/README.md](server/README.md) để chạy API Hono hoặc deploy Render. Frontend dùng `VITE_API_BASE_URL` (ví dụ `http://localhost:3000`); đặt biến trước khi build. Không đặt API key trong biến `VITE_*`. Không cấu hình API hoặc API lỗi: phân loại dùng regex và tóm tắt nhanh liệt kê đủ tiêu đề.
 
-Hai bảng mô phỏng dùng chung biểu mẫu **Gửi thông báo tự nhập**. Chỉ chọn nguồn đang bật. Lịch mới vào **Chờ xác nhận** (mặc định đóng), người dùng kiểm tra rồi lưu. Thay đổi hạn đã ghép tạo mục đối chiếu, chỉ cập nhật khi chấp nhận; đổi phòng/hủy có ID vẫn cập nhật và giữ lịch sử. Banner nền tối hiện khoảng 5 giây trước khi tin vào dòng thời gian. Nút **Tóm tắt** hỗ trợ hôm nay, từ lần mở trước và 7 ngày qua.
+Hai bảng mô phỏng dùng chung biểu mẫu **Gửi thông báo tự nhập**. Chỉ chọn nguồn đang bật. Lịch mới vào **Chờ xác nhận** (mặc định đóng), người dùng kiểm tra rồi lưu. Thay đổi hạn đã ghép tạo mục đối chiếu, chỉ cập nhật khi chấp nhận; đổi phòng/hủy có ID vẫn cập nhật và giữ lịch sử. Banner mô phỏng thông báo điện thoại nổi ở đầu màn hình trong khoảng 5 giây, không đẩy nội dung xuống. Tin thường và tin khẩn dùng chung kiểu hiển thị. Chạm banner để mở tin, hoặc nhấn **Đóng thông báo** để đưa tin vào danh sách mà không đánh dấu đã đọc. Nhãn khẩn chỉ hiện trong ứng dụng. Nút **Tóm tắt** hỗ trợ hôm nay, từ lần mở trước và 7 ngày qua.
 
 Dữ liệu dùng key localStorage v2; dữ liệu v1 không migrate. Backend không lưu hay log nội dung thông báo. Chưa kết nối tài khoản nguồn thật hoặc push notification khi đóng trình duyệt.
 

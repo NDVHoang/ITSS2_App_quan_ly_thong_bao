@@ -77,14 +77,14 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
   // Let the existing automatic urgent notification arrive first.
   await expect(page.getByRole('link', {name:'Trang chủ', exact:true})).toHaveAttribute('aria-current', 'page');
   await page.clock.fastForward(15000);
-  await expect(page.locator('.banner-urgent')).toBeVisible();
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   await page.clock.fastForward(5000);
   await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(1);
   await page.evaluate(() => { (window as unknown as { vibrations: unknown[] }).vibrations.length = 0; });
   const send = page.getByRole('button', { name: 'Gửi thông báo khẩn cấp', exact: true });
   await send.click();
-  await expect(page.locator('.banner-urgent')).toBeVisible();
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   await page.clock.fastForward(5000);
   await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(2);
@@ -104,7 +104,7 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await send.click();
-  await expect(page.locator('.banner-urgent')).toBeVisible();
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   await page.clock.fastForward(5000);
   await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(4);
@@ -122,4 +122,21 @@ test('Cả ba nút gửi đều tuân theo nguồn Teams đã tắt', async ({ p
   }
   expect((await state(page)).notices).toEqual(before.notices);
   expect((await state(page)).suggestions).toEqual(before.suggestions);
+});
+
+test('Đóng banner giữ tin chưa đọc, chạm banner kế tiếp mở đúng tin', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('button', {name:'Để sau', exact:true}).click();
+  const panel = page.getByRole('region', {name:'Bảng điều khiển mô phỏng'});
+  await panel.getByRole('button', {name:'Gửi thông báo', exact:true}).click();
+  await panel.getByRole('button', {name:'Gửi thông báo khẩn cấp', exact:true}).click();
+  const [urgent, regular] = (await state(page)).notices;
+  const banner = page.locator('.phone-banner');
+  await expect(banner).toContainText(regular.tieu_de);
+  await banner.getByRole('button',{name:'Đóng thông báo'}).click();
+  await expect(banner).toContainText(urgent.tieu_de);
+  await banner.getByRole('button',{name:/^Mở thông báo từ Teams/}).click();
+  await expect(page.getByRole('region',{name:'Nội dung thông báo'})).toContainText(urgent.tieu_de);
+  await expect(banner).toHaveCount(0);
+  await expect.poll(async () => (await state(page)).notices.slice(0,2).map(n=>n.da_doc)).toEqual([true,false]);
 });

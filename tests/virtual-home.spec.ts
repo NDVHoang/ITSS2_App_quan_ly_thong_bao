@@ -46,8 +46,8 @@ test('Nút ảo trên S01/S02/S03, đóng panel, gửi thường/khẩn/bài t�
   await trigger.click();
   await dialog.getByRole('button', {name: 'Gửi thông báo khẩn cấp', exact: true}).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('.banner-urgent')).toBeVisible();
-  const bannerBox = (await page.locator('.banner-urgent').boundingBox())!;
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
+  const bannerBox = (await page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'}).boundingBox())!;
   expect((await trigger.boundingBox())!.y).toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height);
   await page.clock.fastForward(5000);
   await trigger.click();

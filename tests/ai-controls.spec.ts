@@ -50,7 +50,7 @@ test('AI lịch mới chỉ chờ xác nhận; khẩn theo AI, banner tối 5 gi
   await start(page);
   await custom(page, 'Tin lịch AI', 'Kiểm tra tại D3-301', true);
   await expect(page.getByRole('dialog', {name: 'Mô phỏng', exact: true})).toHaveCount(0);
-  await expect(page.locator('.phone-banner.banner-urgent')).toContainText('Tin lịch AI');
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toContainText('Tin lịch AI');
   const data = await state(page);
   expect(data.tasks).toHaveLength(0);
   expect(data.suggestions.at(-1)).toMatchObject({tieu_de: 'Kiểm tra AI', trang_thai: 'cho_xac_nhan', nhac_truoc_gio: 1});
@@ -171,4 +171,31 @@ test('Tóm tắt backend lỗi giữ mọi tiêu đề; cả ba mốc; mốc tr�
   await page.getByRole('button', {name: 'Hôm nay', exact: true}).click();
   await expect(page.getByText(/Không có thông báo/).last()).toBeVisible();
   expect(periods).toHaveLength(3);
+});
+
+test('Giờ mơ hồ: không nhận giờ AI tự đoán, cho chọn buổi và lưu giờ Việt Nam',async({page})=>{
+  await page.route('**/classify',route=>route.fulfill({json:{...general,loai:'lich',
+    lich:{nhan:'buoi_hoc',tieu_de:'Học bù',thoi_gian:'2030-01-02T02:00:00+07:00'}}}));
+  await start(page);
+  await custom(page,'Học bù','Lớp mình học bù lúc 2h ngày mai.');
+  const item=(await state(page)).suggestions.at(-1)!;
+  expect(item.thoi_gian).toBe('');
+  await page.clock.fastForward(5000);
+  await page.goto(`/#/s03/new/${item.id}`);
+  await expect(page.locator('#thoi_gian')).toHaveValue('');
+  await expect(page.getByRole('button',{name:/02:00/})).toBeVisible();
+  await page.getByRole('button',{name:/14:00/}).click();
+  await expect(page.locator('#thoi_gian')).toHaveValue('2030-01-02T14:00');
+  await page.getByRole('button',{name:'Lưu nhiệm vụ'}).click();
+  await expect.poll(async ()=>(await state(page)).tasks[0]?.thoi_gian).toBe('2030-01-02T07:00:00.000Z');
+});
+
+test('Dự phòng: lịch sắp diễn ra cần chú ý nhưng không tự tạo giờ hoặc đổi lịch',async({page})=>{
+  await page.route('**/classify',route=>route.abort());
+  await start(page);
+  await custom(page,'Kiểm tra','Lát nữa kiểm tra đầu giờ, cả lớp chuẩn bị vào phòng.');
+  const data = await state(page);
+  expect(data.notices[0]).toMatchObject({loai:'lich',khan:true});
+  expect(data.suggestions.at(-1)).toMatchObject({nhan:'thi',thoi_gian:''});
+  expect(data.conflicts).toHaveLength(0);
 });

@@ -60,7 +60,7 @@ test('Nguồn: giờ Việt Nam, quyền và công tắc giữ sau reload; bật
   await expect(teams).toContainText('10:01 01/01');
   await expect(teams.locator('time')).toBeVisible();
   await page.screenshot({path:`artifacts/screenshots/${info.project.name}-mvp-sources.png`,fullPage:true});
-  for(const source of ['Teams','Gmail','Zalo','eHust'])await page.getByLabel(source,{exact:false}).uncheck();
+  for(const source of ['Teams','Gmail','Zalo','eHust'])await page.getByRole('checkbox',{name:source}).uncheck();
   await expect(page.getByText(/Hãy chọn ít nhất một nguồn/)).toBeVisible();
   await page.reload();
   expect((await read(page)).enabled).toEqual([]);
@@ -94,7 +94,7 @@ test('Âm báo: mặc định tắt, chỉ một chuỗi mỗi tin khẩn nhận
   expect(await page.evaluate('window.__tones')).toBe(0);
   await page.clock.fastForward(5000);
   await panel.getByRole('button',{name:'Gửi thông báo khẩn cấp',exact:true}).click();
-  await expect(page.locator('.phone-banner.banner-urgent')).toBeVisible();
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   expect(await page.evaluate('window.__tones')).toBe(1);
   await page.getByRole('link',{name:'Thông báo',exact:true}).click();
   await page.clock.fastForward(5000);
@@ -120,7 +120,7 @@ test('Âm thanh bị chặn và không có rung vẫn hiện banner; lựa chọ
   await expect(page.getByText(/Trình duyệt chưa cho phép âm thanh/)).toBeVisible();
   await page.getByRole('link',{name:'Trang chủ',exact:true}).click();
   await page.getByRole('region',{name:'Bảng điều khiển mô phỏng',exact:true}).getByRole('button',{name:'Gửi thông báo khẩn cấp',exact:true}).click();
-  await expect(page.locator('.phone-banner.banner-urgent')).toBeVisible();
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   await expect(page.getByText(/Âm báo đang bị chặn/)).toBeVisible();
   await page.reload();
   await expect(page.locator('.phone-banner')).toHaveCount(0);

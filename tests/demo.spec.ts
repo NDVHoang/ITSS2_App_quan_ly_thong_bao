@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { freezeDemoClock } from './demo-clock';
 import { isUrgent, receive, createStore, startDemo, sortedTasks, fireReminders, reminderTime, inputDate } from '../src/model';
 
 const key = 'nhip-hoc-mvp-v2';
@@ -25,22 +26,38 @@ test('S02 ưu tiên chờ xác nhận, đóng mặc định và truy cập từ 
   await expect(page).toHaveURL(/#\/s01$/);
 });
 
-test('Follow-up: một tiêu đề, thống kê đều, banner và toast không đè thao tác',async({page})=>{
-  await page.clock.install();await skip(page);
+test('Banner nổi không đẩy bố cục, cùng kiểu cho tin thường và khẩn',async({page})=>{
+  await freezeDemoClock(page);await skip(page);
   await expect(page.locator('.suggestions-disclosure')).toHaveText(/Chờ xác nhận\s+2/);
   await expect(page.locator('.suggestions-disclosure .section-title')).toHaveCount(0);
   const cells=page.locator('.overview-stats > :not(.source-stat)');
   expect(await cells.evaluateAll(els=>new Set(els.map(el=>getComputedStyle(el).flexDirection)).size)).toBe(1);
+  await page.clock.fastForward(3000);
+  await expect(page.locator('.toast')).toHaveCount(0);
+  const stats = page.locator('.overview-stats');
+  const position = () => stats.evaluate(el=>el.getBoundingClientRect().top - el.closest('.app-shell')!.getBoundingClientRect().top);
+  const before = await position();
+  const popup = page.locator('.phone-banner');
+  const styles = [];
   for(const name of ['Gửi thông báo','Gửi thông báo khẩn cấp']) {
-    await page.getByRole('button',{name,exact:true}).click();await page.clock.fastForward(500);
-    const banner=await page.locator('.phone-banner').boundingBox();
-    const stats=await page.locator('.overview-stats').boundingBox();
-    const frame=await page.locator('.phone-frame').boundingBox();
+    await page.getByRole('button',{name,exact:true}).click();
+    await expect(popup).toBeVisible();
+    await page.clock.fastForward(500);
+    await expect(popup).toBeInViewport({ratio:1});
+    const banner = await popup.boundingBox();
+    const frame = await page.locator('.app-shell').boundingBox();
     expect(banner!.y).toBeGreaterThanOrEqual(frame!.y);
-    expect(banner!.y+banner!.height).toBeLessThanOrEqual(stats!.y);
+    expect(banner!.y-frame!.y).toBeLessThan(before);
+    expect(await position()).toBeCloseTo(before, 1);
+    await expect(popup.locator('.lucide-triangle-alert')).toHaveCount(0);
+    styles.push(await popup.evaluate(el=>{
+      const css = getComputedStyle(el);
+      return [css.backgroundColor,css.color,css.borderLeft,css.boxShadow];
+    }));
     await shot(page,name==='Gửi thông báo'?'banner-regular':'banner-urgent');
     await page.clock.fastForward(4500);
   }
+  expect(styles[1]).toEqual(styles[0]);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('region',{name:'Bảng điều khiển mô phỏng'}).getByRole('button',{name:'Đặt lại demo',exact:true}).click();
   await page.getByRole('button',{name:'Tiếp tục',exact:true}).click();
@@ -91,7 +108,7 @@ test('T1: tự nhận tin khẩn, xem phòng mới và đánh dấu đọc tại
   await page.clock.install();
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await skip(page);
   await page.clock.fastForward(15000);
-  await expect(page.locator('.phone-banner.banner-urgent')).toBeVisible();
+  await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   await page.clock.fastForward(5000);
   await expect(page.locator('.urgent-notification')).toBeVisible();
   await page.locator('.urgent-notification').click();

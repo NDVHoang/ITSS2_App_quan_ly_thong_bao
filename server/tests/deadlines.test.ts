@@ -18,3 +18,13 @@ it('passes receipt timestamp, notification ID and explicit task link to the mode
   const input=classifyInput.parse({id:'notice-03',lich_id:'task-03',nguon:'Gmail',tieu_de:'Bài tập 03',noi_dung:'Hạn nộp lúc 23h ngày mai',thoi_gian_nhan:'2030-01-01T10:00:00+07:00',thoi_gian_hien_tai:'2030-01-02T10:00:00+07:00',lich_hien_co:[]});
   expect(input).toMatchObject({id:'notice-03',lich_id:'task-03',thoi_gian_nhan:'2030-01-01T10:00:00+07:00'});
 });
+
+it('rejects contradictory classification payloads instead of applying a second action',()=>{
+  const general = {loai:'thong_bao_chung',khan:false,do_tin_cay:0.92,ly_do:'Tài liệu tham khảo'};
+  const lich = {tieu_de:'Bài tập 03',nhan:'bai_tap',thoi_gian:''};
+  const thay_doi = {lich_id:null,kieu:'huy'};
+  for (const result of [{...general,lich},{...general,thay_doi},
+    {...general,loai:'lich',lich,thay_doi},{...general,loai:'thay_doi_lich',lich,thay_doi}]) {
+    expect(classifyOutput.safeParse(result).success).toBe(false);
+  }
+});

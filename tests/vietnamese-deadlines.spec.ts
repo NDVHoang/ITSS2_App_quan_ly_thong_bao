@@ -20,7 +20,8 @@ for (const [text, iso] of [
 }
 
 test('Tuần sau tính từ thứ Hai theo ngày nhận ICT, kể cả qua năm', () => {
-  expect(deadlineIn('Nộp trước T2 tuần sau 8h', '2026-12-27T17:01Z').thoi_gian).toBe('2027-01-04T01:00:00.000Z');
+  expect(deadlineIn('Nộp trước T2 tuần sau 8h', '2026-12-27T17:01Z').thoi_gian).toBe('');
+  expect(deadlineIn('Nộp trước T2 tuần sau 8h sáng', '2026-12-27T17:01Z').thoi_gian).toBe('2027-01-04T01:00:00.000Z');
 });
 
 for (const text of [
@@ -71,13 +72,13 @@ test('Gợi ý riêng năm gần nhất không ở quá khứ theo ICT, không �
     ['Hạn nộp 23h 03/01', '2027-01-03T16:00:00.000Z'],
     ['Nộp trước 8 giờ tối ngày 19 tháng 11', '2026-11-19T13:00:00.000Z'],
     ['Nộp trước 09h ngày 17/11', '2027-11-17T02:00:00.000Z'],
-    ['Nộp trước 9h ngày 29/02', '2028-02-29T02:00:00.000Z'],
+    ['Nộp trước 9h sáng ngày 29/02', '2028-02-29T02:00:00.000Z'],
   ]) {
     const result = deadlineIn(text, received);
     expect(result.thoi_gian).toBe('');
     expect(suggestDeadline(result.deadlineExcerpt, received)).toBe(expected);
   }
-  expect(suggestDeadline('Hạn 7h ngày 01/01', '2026-12-31T18:00Z')).toBe('2027-01-01T00:00:00.000Z');
+  expect(suggestDeadline('Hạn 7h sáng ngày 01/01', '2026-12-31T18:00Z')).toBe('2027-01-01T00:00:00.000Z');
 });
 
 test('Không gợi ý cho hạn thiếu giờ, mâu thuẫn, sai ngày hoặc đã ghi năm', () => {
@@ -91,4 +92,25 @@ test('Tiêu đề đổi hạn không che ngày thiếu năm trong thân tin', (
   const result = deadlineIn('Đổi hạn bài tập 03\nHạn nộp mới: 20:00 26/11.', received);
   expect(result.thoi_gian).toBe('');
   expect(suggestDeadline(result.deadlineExcerpt,received)).toBe('2026-11-26T13:00:00.000Z');
+});
+
+test('Không chọn buổi cho giờ viết tắt, kể cả ngày đã rõ', () => {
+  for (const time of ['2h','2 giờ','2h30','2:15','8h','2 giờ 30 phút']) {
+    expect(deadlineIn(`Hạn nộp ${time} ngày mai`,received).thoi_gian, time).toBe('');
+    expect(suggestDeadline(`Hạn nộp ${time} ngày 18/11`,received), time).toBe('');
+  }
+});
+
+test('Nhận buổi trước hoặc sau giờ, giữ giờ 24h và khoảng thời gian tương đối', () => {
+  for (const [text,iso] of [
+    ['Nộp trước 2h chiều mai','2026-11-18T07:00:00.000Z'],
+    ['Hạn nộp lúc 2h sáng mai','2026-11-17T19:00:00.000Z'],
+    ['Hạn nộp chiều nay lúc 2h30','2026-11-17T07:30:00.000Z'],
+    ['Hạn nộp 2 giờ chiều nay','2026-11-17T07:00:00.000Z'],
+    ['Hạn nộp 02:00 ngày mai','2026-11-17T19:00:00.000Z'],
+    ['Hạn nộp 14h ngày mai','2026-11-18T07:00:00.000Z'],
+    ['Hạn nộp sau 2h','2026-11-17T05:00:00.000Z'],
+    ['Hạn nộp 15 phút nữa','2026-11-17T03:15:00.000Z'],
+    ['Hạn nộp lát nữa',''], ['Hạn nộp tí nữa',''], ['Hạn nộp 2h',''],
+  ]) expect(deadlineIn(text,received).thoi_gian,text).toBe(iso);
 });

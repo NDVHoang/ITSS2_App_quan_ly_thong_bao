@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { deadlineIn, extractAssignment } from '../src/extraction';
-import { createStore, startDemo, simulateConflict, receive, receiveClassified, saveTask, resolveConflict, decisionHistory, fireReminders, reminderSchedule, reminderTime, reminderKey, pendingReminders, epoch, lastReceived, sourceTime, updateTask, loadStore, STORAGE_KEY } from '../src/model';
+import { isUrgent, createStore, startDemo, simulateConflict, receive, receiveClassified, saveTask, resolveConflict, decisionHistory, fireReminders, reminderSchedule, reminderTime, reminderKey, pendingReminders, epoch, lastReceived, sourceTime, updateTask, loadStore, STORAGE_KEY } from '../src/model';
 import type { Notice, Store } from '../src/model';
 
 const received = '2030-01-01T10:00:00+07:00';
@@ -267,4 +267,11 @@ test('Từ chối cập nhật nhiệm vụ đã hủy hoặc không còn tồn 
   state.tasks[0].trang_thai = 'da_huy';
   expect(saveTask(state,draft,true,now)).toBe(state);
   expect(saveTask(state,{...draft,id:'missing'},true,now)).toBe(state);
+});
+
+test('Nhận diện việc sắp diễn ra, không báo khẩn chỉ vì cần chuẩn bị tài liệu',()=>{
+  for(const text of ['Lớp chuẩn bị bắt đầu','Lát nữa kiểm tra đầu giờ','Tí nữa lớp mình họp',
+    'Tý nữa nộp bài','Chút nữa thi','Sắp đến giờ học','Ít phút nữa vào lớp']) expect(isUrgent(text),text).toBe(true);
+  for(const text of ['Chuẩn bị tài liệu cho tuần sau','Không đổi phòng, vẫn học như cũ',
+    'Tí nữa mình gửi slide tham khảo','Không cần nộp bài lát nữa','Chuẩn bị bài đọc','Lát nữa có thi không?']) expect(isUrgent(text),text).toBe(false);
 });
