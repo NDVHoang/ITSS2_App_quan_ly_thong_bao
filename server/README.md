@@ -12,15 +12,13 @@ npm start
 npm test
 ```
 
-`MODEL`, `LLM_API_KEY`, `LLM_BASE_URL` bắt buộc; server dừng với lỗi rõ ràng nếu thiếu. `LLM_BASE_URL` là endpoint OpenAI-compatible (thường kết thúc `/v1`). `ALLOWED_ORIGINS` là danh sách origin frontend phân cách dấu phẩy; rỗng nghĩa là không cho cross-origin. `PORT` mặc định 3000. Frontend đặt `VITE_API_BASE_URL` bằng URL backend rồi build lại.
+`MODEL`, `LLM_API_KEY`, `LLM_BASE_URL` bắt buộc; server dừng với lỗi rõ ràng nếu thiếu. `LLM_BASE_URL` là endpoint OpenAI-compatible (thường kết thúc `/v1`). `ALLOWED_ORIGINS` là danh sách origin frontend phân cách dấu phẩy; rỗng nghĩa là không cho cross-origin. `PORT` mặc định 3000. Khi chạy Vite dev, cho phép origin `http://localhost:5173` và dùng cổng backend 3000. Nếu đổi cổng hoặc triển khai, đặt `VITE_API_BASE_URL` cho frontend.
 
-GET `/health`; POST `/classify`; POST `/summarize` dùng đúng hợp đồng trong `src/schemas/`. Sai input trả 400; body quá 1 MiB trả 413; tối đa 30 POST/phút/IP socket trả 429; lỗi AI trả 502 với thông báo cố định. Không ghi log/lưu nội dung thông báo. Timeout AI là 20 giây tổng cả fallback và retry. Không tin header IP do client gửi. Khi đặt sau proxy Render, socket có thể là IP proxy: giới hạn này mang tính bảo vệ chung; dùng proxy tin cậy và kho rate limit chung khi cần nhiều người dùng/instance.
+GET `/health`; POST `/classify`; POST `/summarize` dùng đúng hợp đồng trong `src/schemas/`. Sai input trả 400; body quá 1 MiB trả 413; tối đa 30 POST/phút/IP socket trả 429; lỗi AI trả 502 với thông báo cố định. Không ghi log/lưu nội dung thông báo. Timeout AI là 20 giây cho toàn bộ các lần gọi. Không tin header IP do client gửi. Khi đặt sau proxy Render, socket có thể là IP proxy: giới hạn này mang tính bảo vệ chung; dùng proxy tin cậy và kho rate limit chung khi cần nhiều người dùng/instance.
 
-## Structured output
+## Đầu ra JSON
 
-Dùng [`@ai-sdk/openai-compatible`](https://ai-sdk.dev/providers/openai-compatible-providers) với `createOpenAICompatible({baseURL, apiKey, supportsStructuredOutputs:true})`. Pin AI SDK 6 vì yêu cầu dùng `generateObject`; API mới hơn chuyển sang `generateText` + `Output`.
-
-Mặc định `generateObject` gửi `json_schema`. Chỉ khi provider báo không hỗ trợ structured output/response format mới chuyển `generateText` + `Output.json()` qua provider `supportsStructuredOutputs:false` để gửi `json_object`. Prompt JSON mode chứa JSON Schema kèm toàn bộ `.describe()` tiếng Việt. JSON được parse và validate lại bằng cùng Zod schema; sai thì thử thêm đúng một lần rồi trả 502. Không fallback cho lỗi xác thực hoặc kết nối. Kết quả route được validate thêm trước khi trả. Tests mock cả SDK và HTTP transport, không gọi AI thật.
+Cả phân loại và tóm tắt dùng `generateText` với `Output.json()` để gửi trực tiếp `json_object`. Không gửi thử `json_schema`. Prompt hệ thống chứa JSON Schema và mô tả tiếng Việt. SDK đọc JSON, sau đó Zod kiểm tra dữ liệu. Chỉ thử thêm một lần nếu JSON không đọc được hoặc sai schema. Không thử lại lỗi xác thực, kết nối hoặc HTTP từ provider. Test tự động không gọi AI thật.
 
 Tóm tắt tự bổ sung tiêu đề gốc cho mọi ID bị bỏ sót, loại ID không tồn tại, giữ tổng số theo input và sắp xếp khẩn trước. Model nhận quy tắc từng tin có lịch/khẩn phải một dòng riêng; không có dữ liệu ngày giờ thì không suy diễn.
 

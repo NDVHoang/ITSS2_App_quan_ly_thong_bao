@@ -2,7 +2,8 @@ import type { Notice, Store, LichHen } from './model';
 import { uncertainTime } from '../server/src/time';
 import { isUrgent, scheduleChange, epoch } from './model';
 import { extractAssignment, deadlineIn, assignmentCode, normalize, eventTime } from './extraction';
-const base = (import.meta as ImportMeta & {env: Record<string, string | undefined>}).env.VITE_API_BASE_URL;
+const env = (import.meta as ImportMeta & {env: {DEV:boolean; VITE_API_BASE_URL?:string}}).env;
+const base = env.VITE_API_BASE_URL ?? (env.DEV ? 'http://localhost:3000' : '');
 export async function post(path: string, input: unknown): Promise<unknown> {
   if (!base) throw new Error('Chưa cấu hình API');
   const response = await fetch(`${base.replace(/\/$/, '')}/${path}`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(input), signal:AbortSignal.timeout(15000)});

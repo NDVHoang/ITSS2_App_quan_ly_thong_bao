@@ -82,7 +82,7 @@ npm ci
 npm run dev
 ```
 
-Mở URL Vite in ra, mặc định `http://localhost:5173/`.
+Mở URL Vite in ra, mặc định `http://localhost:5173/`. Để dùng AI thật, chạy `npm run dev` trong `server/` ở terminal khác và cho phép origin `http://localhost:5173` trong cấu hình backend. Vite dev mặc định gọi `http://localhost:3000` khi chưa đặt `VITE_API_BASE_URL`. Đặt biến này thành chuỗi rỗng nếu chỉ muốn xử lý cục bộ.
 
 Build và xem bản tĩnh:
 
@@ -171,7 +171,7 @@ Tài liệu giải pháp 3 trang đính kèm là cơ sở cho hai nhóm chức n
 
 ## Backend AI và điều khiển demo
 
-Xem [server/README.md](server/README.md) để chạy API Hono hoặc deploy Render. Frontend dùng `VITE_API_BASE_URL` (ví dụ `http://localhost:3000`); đặt biến trước khi build. Không đặt API key trong biến `VITE_*`. Không cấu hình API hoặc API lỗi: phân loại dùng regex và tóm tắt nhanh liệt kê đủ tiêu đề.
+Xem [server/README.md](server/README.md) để chạy API Hono hoặc deploy Render. Bản production chỉ gọi backend khi đặt `VITE_API_BASE_URL` trước khi build. Không đặt API key trong biến `VITE_*`. Khi API bị tắt hoặc gặp lỗi: phân loại dùng regex và tóm tắt nhanh liệt kê đủ tiêu đề.
 
 Hai bảng mô phỏng dùng chung biểu mẫu **Gửi thông báo tự nhập**. Chỉ chọn nguồn đang bật. Lịch mới vào **Chờ xác nhận** (mặc định đóng), người dùng kiểm tra rồi lưu. Thay đổi hạn đã ghép tạo mục đối chiếu, chỉ cập nhật khi chấp nhận; đổi phòng/hủy có ID vẫn cập nhật và giữ lịch sử. Banner mô phỏng thông báo điện thoại nổi ở đầu màn hình trong khoảng 5 giây, không đẩy nội dung xuống. Tin thường và tin khẩn dùng chung kiểu hiển thị. Chạm banner để mở tin, hoặc nhấn **Đóng thông báo** để đưa tin vào danh sách mà không đánh dấu đã đọc. Nhãn khẩn chỉ hiện trong ứng dụng. Nút **Tóm tắt** hỗ trợ hôm nay, từ lần mở trước và 7 ngày qua.
 
