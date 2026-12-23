@@ -30,7 +30,7 @@ export function decisionHistory(conflicts: Conflict[], taskId: string): Decision
   ).reverse();
 }
 export type Update = {id: string; field: 'dia_diem' | 'thoi_gian' | 'trang_thai'; value: string};
-export type Store = { version: 2; summaryCache: Record<string, NoticeSummary>; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; permissions: Source[]; soundEnabled: boolean; alertedIds: string[]; conflicts: Conflict[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
+export type Store = { version: 2; summaryCache: Record<string, NoticeSummary>; onboarded: boolean; mode: 'demo' | 'custom'; enabled: Source[]; permissions: Source[]; soundEnabled: boolean; vibrationEnabled: boolean; alertedIds: string[]; conflicts: Conflict[]; notices: Notice[]; suggestions: Suggestion[]; tasks: Task[]; consumed: string[]; clockOffset: number; createdAt: number };
 export const STORAGE_KEY = 'nhip-hoc-mvp-v2';
 export const reminderTime = (task: Suggestion) => epoch(task.thoi_gian) - task.nhac_truoc_gio * 3600000;
 export const reminderKey = (task: Suggestion & {deadlineVersion?: number}) => `${epoch(task.thoi_gian)}/${task.deadlineVersion || 0}`;
@@ -46,7 +46,7 @@ export function isUrgent(text: string) {
       /(?<!\p{L})(?:bắt đầu|vào lớp|giờ học|học bù|học online|họp|kiểm tra|thi|điểm danh|nộp|đóng cổng|tập trung|thuyết trình|hết hạn)(?!\p{L})/u.test(part);
   });
 }
-export function createStore(): Store { return {version: 2, summaryCache:{}, onboarded: false, mode: 'demo', enabled: [...SOURCES], permissions: [], soundEnabled: false, alertedIds: [], conflicts: [], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now()}; }
+export function createStore(): Store { return {version: 2, summaryCache:{}, onboarded: false, mode: 'demo', enabled: [...SOURCES], permissions: [], soundEnabled: false, vibrationEnabled: true, alertedIds: [], conflicts: [], notices: [], suggestions: [], tasks: [], consumed: [], clockOffset: 0, createdAt: Date.now()}; }
 export { loadStore } from './storage';
 export function lastReceived(state: Store, source: Source) {
   return state.notices.filter(n => n.nguon === source).sort((a,b) => epoch(b.thoi_gian_nhan)-epoch(a.thoi_gian_nhan))[0]?.thoi_gian_nhan;
@@ -139,10 +139,10 @@ export function receiveClassified(state: Store, notice: Notice, change?: Update)
   next = {...next, tasks:next.tasks.map(update), suggestions:next.suggestions.map(update)};
   return next;
 }
-export function startDemo(state: Store, mode: Store['mode'], enabled: Source[]): Store {
+export function startDemo(state: Store, mode: Store['mode'], enabled: Source[], skipFixtures = false): Store {
   const next = {...state, onboarded:true, mode, enabled, permissions:[...new Set([...state.permissions,...enabled])]};
   // Setup changes are configuration, not a new delivery of the original fixture set.
-  return state.onboarded ? next : receive(next, fixtures(state.createdAt));
+  return state.onboarded || skipFixtures ? next : receive(next, fixtures(state.createdAt));
 }
 export function updateTask<T extends Suggestion>(task:T, draft:Suggestion):T {
   const changed = epoch(task.thoi_gian) !== epoch(draft.thoi_gian);

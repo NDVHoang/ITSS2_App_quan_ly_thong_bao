@@ -7,12 +7,11 @@ async function enableSound(page:Page) {
   await page.goto('/');
   await page.getByRole('button',{name:'Để sau',exact:true}).click();
   await page.getByRole('link',{name:'Nguồn tin',exact:true}).click();
-  await page.getByLabel('Âm báo tin khẩn').check();
+  await page.getByLabel('Âm thanh thông báo').check();
   await page.getByRole('link',{name:'Trang chủ',exact:true}).click();
 }
 
-test('Âm khẩn render thực: sáu nhịp, đổi cao độ, khoảng nghỉ rõ, kết thúc sau khoảng 1,3 giây',async({page})=>{
-  // Render real browser audio into an offline buffer; no loudspeaker or audio mock is required.
+test('Âm khẩn render thực: ba nhịp chuông rõ ràng, đổi cao độ, khoảng nghỉ rõ, kết thúc sau khoảng 1,3 giây',async({page})=>{
   await page.addInitScript(()=>{
     const sampleRate=48000;
     const audio=new OfflineAudioContext(1,sampleRate*2,sampleRate);
@@ -39,8 +38,11 @@ test('Âm khẩn render thực: sáu nhịp, đổi cao độ, khoảng nghỉ r
         return {rms:Math.sqrt(energy/values.length),frequency:crossings/(2*(to-from)),peak};
       }
       return {
-        pulses:[0,.20,.40,.72,.92,1.12].map(at=>measure(.02+at+.03,.02+at+.09)),
-        gaps:[[.19,.21],[.39,.41],[.60,.70],[.91,.93],[1.11,1.13],[1.40,1.90]].map(([from,to])=>measure(from,to)),
+        pulses:[0,.48,.96].map(at=>({
+          low:measure(.02+at+.03,.02+at+.10),
+          high:measure(.02+at+.20,.02+at+.30),
+        })),
+        gaps:[[.45,.47],[.93,.95],[1.50,1.90]].map(([from,to])=>measure(from,to)),
         whole:measure(0,2),
       };
     }});
@@ -48,15 +50,16 @@ test('Âm khẩn render thực: sáu nhịp, đổi cao độ, khoảng nghỉ r
   await enableSound(page);
   await page.getByRole('region',{name:'Bảng điều khiển mô phỏng',exact:true}).getByRole('button',{name:'Gửi thông báo khẩn cấp',exact:true}).click();
   await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
-  const result=await page.evaluate('window.renderUrgentAlert()') as {pulses:{rms:number;frequency:number}[];gaps:{rms:number}[];whole:{peak:number}};
-  expect(result.pulses).toHaveLength(6);
-  for(const [i,pulse] of result.pulses.entries()) {
-    expect(pulse.rms).toBeGreaterThan(.12);
-    expect(pulse.frequency).toBeCloseTo([880,1320,880,1320,880,1560][i],-2);
+  const result=await page.evaluate('window.renderUrgentAlert()') as {pulses:{low:{rms:number;frequency:number};high:{rms:number;frequency:number}}[];gaps:{rms:number}[];whole:{peak:number}};
+  expect(result.pulses).toHaveLength(3);
+  for(const pulse of result.pulses) {
+    expect(pulse.low.rms).toBeGreaterThan(.12);
+    expect(pulse.high.rms).toBeGreaterThan(.12);
+    expect(pulse.high.frequency).toBeGreaterThan(pulse.low.frequency + 250);
   }
   for(const gap of result.gaps)expect(gap.rms).toBeLessThan(.0001);
-  expect(result.whole.peak).toBeLessThanOrEqual(.29);
-  expect(result.whole.peak).toBeGreaterThan(.25);
+  expect(result.whole.peak).toBeLessThanOrEqual(.40);
+  expect(result.whole.peak).toBeGreaterThan(.26);
 });
 
 test('Âm khẩn dọn tài nguyên sau khi phát, mỗi ID mới chỉ khởi động một chuỗi',async({page})=>{
@@ -69,7 +72,7 @@ test('Âm khẩn dọn tài nguyên sau khi phát, mỗi ID mới chỉ khởi �
       createBuffer(){return {};}
       createBufferSource(){return {buffer:null,connect(){},start(){}};}
       createOscillator(){
-        const tone={frequency:{setValueAtTime(){}},onended:(()=>{}) as (()=>void)|null,connect(){},disconnect(){disconnected++;},start(){started++;},stop(){stopped++;ended.push(()=>tone.onended?.());}};
+        const tone={frequency:{setValueAtTime(){},linearRampToValueAtTime(){}},onended:(()=>{}) as (()=>void)|null,connect(){},disconnect(){disconnected++;},start(){started++;},stop(){stopped++;ended.push(()=>tone.onended?.());}};
         return tone;
       }
       createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){}},connect(){},disconnect(){disconnected++;}};}
@@ -82,7 +85,7 @@ test('Âm khẩn dọn tài nguyên sau khi phát, mỗi ID mới chỉ khởi �
   const panel=page.getByRole('region',{name:'Bảng điều khiển mô phỏng',exact:true});
   await panel.getByRole('button',{name:'Gửi thông báo khẩn cấp',exact:true}).click();
   await page.getByRole('link',{name:'Thông báo',exact:true}).click();
-  await page.clock.fastForward(5000);
+  await page.clock.fastForward(8500);
   await page.locator('.notification-item').filter({hasText:'Đổi giờ thực hành'}).first().click();
   expect(await page.evaluate('window.alertAudioStats()')).toEqual({started:1,stopped:1,disconnected:0});
   await page.evaluate('window.finishAlertAudio()');

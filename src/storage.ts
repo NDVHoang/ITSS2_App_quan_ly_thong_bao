@@ -94,6 +94,7 @@ export function hydrateStore(raw: unknown): Store {
   return {...fresh, enabled, notices, tasks, suggestions, conflicts, summaryCache,
     onboarded:raw.onboarded === true, mode:raw.mode === 'custom' ? 'custom' : 'demo',
     consumed:strings(raw.consumed), soundEnabled:(raw.soundEnabled ?? raw.audioEnabled) === true,
+    vibrationEnabled:raw.vibrationEnabled !== false,
     permissions:Array.isArray(raw.permissions) ? SOURCES.filter(s=>strings(raw.permissions).includes(s)) : raw.onboarded ? enabled : [],
     alertedIds:[...new Set([...strings(raw.alertedIds), ...notices.map(n=>n.id)])],
     clockOffset:typeof raw.clockOffset === 'number' && Number.isFinite(new Date(Date.now()+raw.clockOffset).getTime()) ? raw.clockOffset : 0,
@@ -101,17 +102,17 @@ export function hydrateStore(raw: unknown): Store {
   };
 }
 
-export function loadStore(): Store {
-  try { return hydrateStore(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); }
+export function loadStore(storageKey: string = STORAGE_KEY): Store {
+  try { return hydrateStore(JSON.parse(localStorage.getItem(storageKey) || 'null')); }
   catch { return createStore(); }
 }
 
-export function persistStore(state:Store, storage: Pick<Storage,'setItem'> = localStorage) {
-  try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+export function persistStore(state:Store, storage: Pick<Storage,'setItem'> = localStorage, storageKey: string = STORAGE_KEY) {
+  try { storage.setItem(storageKey, JSON.stringify(state)); }
   catch (error) {
     if (!record(error) || !['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes(String(error.name)) ||
         !Object.keys(state.summaryCache).length) throw error;
     // Summaries can be recomputed. Never evict original notices, tasks or decision history.
-    storage.setItem(STORAGE_KEY, JSON.stringify({...state, summaryCache:{}}));
+    storage.setItem(storageKey, JSON.stringify({...state, summaryCache:{}}));
   }
 }

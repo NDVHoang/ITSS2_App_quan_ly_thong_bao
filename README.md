@@ -178,3 +178,27 @@ Hai bảng mô phỏng dùng chung biểu mẫu **Gửi thông báo tự nhập*
 Dữ liệu dùng key localStorage v2; dữ liệu v1 không migrate. Backend không lưu hay log nội dung thông báo. Chưa kết nối tài khoản nguồn thật hoặc push notification khi đóng trình duyệt.
 
 Trang chủ chỉ hiện 3 tin mới nhất, có nút **Xem tất cả**. Trang Thông báo phân trang 10 tin sau khi lọc/sắp xếp; đổi bộ lọc về trang 1. Tóm tắt xử lý toàn bộ tin trong mốc đã chọn, không giới hạn ở trang đang xem. Phân loại phải dùng dự phòng sẽ có cảnh báo lưu cùng thông báo. Nút mô phỏng nổi dùng absolute, không giữ một hàng riêng trên footer.
+
+
+## Chế độ Demo Realtime giữa 2 thiết bị (Supabase Postgres Changes)
+
+Phục vụ thuyết trình cuối kỳ ITSS2 với 2 thiết bị thật (điện thoại Sender + laptop Receiver) trên 2 mạng khác nhau, không ảnh hưởng người dùng mở URL mặc định.
+
+### Biến môi trường frontend
+
+Thêm vào `.env` (local) hoặc Environment Variables trên Vercel (không dùng `service_role` hay secret key trong biến `VITE_*`):
+
+```sh
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+```
+
+### Database Migration & Rollback (DB dùng chung)
+
+- Migration chỉ tạo các đối tượng mới có prefix `nhiphoc_` (`public.nhiphoc_rooms`, `public.nhiphoc_messages`, 4 hàm RPC `nhiphoc_*` và thêm 2 bảng này vào publication `supabase_realtime`): [supabase/migrations/20261223213000_nhiphoc_realtime.sql](supabase/migrations/20261223213000_nhiphoc_realtime.sql).
+- Script rollback riêng chỉ xóa các đối tượng `nhiphoc_*`: [supabase/rollback/nhiphoc_realtime_rollback.sql](supabase/rollback/nhiphoc_realtime_rollback.sql).
+
+### Đường dẫn & Ghép nối
+
+- **Receiver (máy trình chiếu):** mở `/?realtime=1#/s01` → tạo phòng demo → bật nguồn & **Âm báo tin khẩn** → hoàn tất thiết lập vào S02. Chế độ này bắt đầu phiên sạch (không nạp 4 tin mẫu ban đầu, tắt tin đổi phòng tự động sau 15 giây, dùng key `localStorage` tách biệt) và vẫn giữ bảng mô phỏng cục bộ làm phương án B.
+- **Sender (điện thoại điều khiển):** mở `/#/sender` (hoặc mở link ghép nối do Receiver tạo) → nhập mã phòng → gửi yêu cầu → chờ Receiver bấm **Duyệt Sender** → bấm 5 nút mẫu kịch bản hoặc gửi tin tự nhập.

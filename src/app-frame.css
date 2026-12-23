@@ -461,3 +461,187 @@ footer span { font-size: 8px; }
 .time-choices .button { flex: 1; min-height: 44px; font-variant-numeric: tabular-nums; }
 .time-choices .button[aria-pressed=true] { background: var(--green); color: white; }
 .time-choices .button:disabled { color: #59645e; background: #ebeeeb; cursor: not-allowed; }
+
+/* Focus mode: hide presenter panels and captions to show only the phone frame */
+.demo-stage { position: relative; }
+.stage-toggle { position: fixed; top: 16px; right: 16px; z-index: 20; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 999px; border: 1px solid #cfdcd0; background: #fbfcf8e8; backdrop-filter: blur(10px); color: #244437; font: 600 12px/1 inherit; cursor: pointer; box-shadow: 0 4px 14px #1f312b14; }
+.stage-toggle:hover { background: #fff; border-color: #1b604f; color: #1b604f; }
+.demo-stage.phone-only { gap: 0; }
+.demo-stage.phone-only .presenter-tools,
+.demo-stage.phone-only .device-caption,
+.demo-stage.phone-only .device-hint { display: none; }
+@media (max-width: 500px) { .stage-toggle { display: none; } }
+
+/* Compact notification list with inline status tag next to app name */
+.notifications .notification-item { padding: 8px var(--gutter); gap: 8px; }
+.notifications .notification-source { margin-bottom: 2px; align-items: center; gap: 6px; }
+.notifications .notification-meta { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.notifications .notice-status { margin-top: 0; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: #e8efe9; color: #3c5443; font-size: 10px; font-weight: 600; line-height: 1.3; }
+.notifications .notice-status.urgent-status { background: #fde0e4; color: #981b2b; }
+.notifications .notification-item strong { font-size: 12.5px; line-height: 1.35; }
+.notifications .notification-item p { font-size: 11.5px; line-height: 1.4; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Refined UI polish for phone screens, collapsible filter drawer, and modern segmented tabs */
+.app-shell .topbar { background: #fbfcf8eb; backdrop-filter: blur(12px); border-bottom: 1px solid #e6ede5; }
+.screen-s02 .overview-stats { background: #fafcf9; border-bottom: 1px solid #e8efe7; padding: 14px 8px; gap: 0; }
+.screen-s02 .overview-stats strong { font-variant-numeric: tabular-nums; font-size: 20px; letter-spacing: -0.5px; color: #193f33; }
+.screen-s02 .overview-stats span { font-size: 10.5px; color: #5b6e61; }
+.screen-s02 .overview-stats .stat-icon { width: 32px; height: 32px; border-radius: 10px; }
+.suggestions-disclosure { background: linear-gradient(180deg, #fffaf0 0%, #fffdf8 100%); border-bottom: 1px solid #f2e2bf; }
+.suggestions-disclosure > summary { padding: 12px var(--gutter); font-weight: 650; color: #7a4b06; }
+.suggestions-disclosure .pending-count { background: #b86b07; color: #fff; font-size: 11px; font-weight: 700; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; }
+
+.notification-header-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.notifications .section-title .filter-toggle-btn,
+.notifications .section-title .summary-toggle-btn { min-height: 32px; padding: 5px 10px; border-radius: 999px; border: 1px solid #dce6dc; background: #f5f9f4; color: #2b4a3d; font-size: 11.5px; font-weight: 600; gap: 5px; transition: background .15s, border-color .15s, color .15s; }
+.notifications .section-title .filter-toggle-btn:hover,
+.notifications .section-title .summary-toggle-btn:hover { background: #eaf3eb; border-color: #b7ceb9; }
+.notifications .section-title .filter-toggle-btn.active,
+.notifications .section-title .summary-toggle-btn.active { background: #1f5c48; border-color: #1f5c48; color: #fff; }
+.filter-badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #ffffff30; color: inherit; font-size: 10px; font-weight: 700; }
+
+.notifications .notice-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 11px; background: #edf3ec; margin: 4px 0 10px; }
+.notifications .notice-tabs button { min-height: 32px; border: 0; border-radius: 8px; background: transparent; color: #4a5e50; font-size: 11.5px; font-weight: 600; transition: background .15s, color .15s, box-shadow .15s; }
+.notifications .notice-tabs button.selected { background: #ffffff; color: #193f33; font-weight: 700; box-shadow: 0 1px 4px rgba(25, 63, 51, 0.12); }
+
+.notification-controls { background: #f6faf5; border: 1px solid #dde8dc; border-radius: 12px; padding: 10px; margin: 0 0 10px; gap: 8px; }
+.notification-controls label { font-size: 10.5px; font-weight: 600; color: #4f6355; }
+.notification-controls select { border-radius: 8px; border: 1px solid #cddacf; background: #fff; font-size: 12px; min-height: 34px; }
+.filter-reset-btn { grid-column: 1 / -1; min-height: 30px; padding: 4px 8px; font-size: 11.5px; color: #246652; justify-self: end; }
+
+.read-actions { display: flex; align-items: center; justify-content: space-between; padding: 2px 0 8px; font-size: 11.5px; color: #5b6e61; }
+.read-actions .button.text { min-height: 30px; padding: 4px 8px; font-size: 11.5px; font-weight: 600; color: #246652; }
+
+.notifications .notification-item { padding: 10px var(--gutter); gap: 10px; border-bottom: 1px solid #ebf0ea; transition: background .15s; }
+.notifications .notification-item.urgent-notification { background: #fff6f7; border-left: 3px solid #c93446; padding-left: calc(var(--gutter) - 3px); border-bottom-color: #f4d6da; }
+.notifications .notification-item.urgent-notification:is(:hover, .opened) { background: #ffecef; }
+.notifications .notification-item .source-icon { border-radius: 10px; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05); }
+.notifications .notification-item strong { color: #1a352b; font-size: 13px; letter-spacing: -0.15px; }
+.notifications .notification-item p { color: #54665a; font-size: 12px; }
+
+.bottom-nav { background: #fbfcf8f0; backdrop-filter: blur(14px); border-top: 1px solid #e4ece3; }
+.bottom-nav a { border-radius: 12px; transition: background .15s, color .15s; }
+.bottom-nav a.active { background: #e8f3ec; color: #1b5c47; font-weight: 700; }
+
+/* 4-level alert banners, audio unlock pill, and onboarding alert settings */
+.audio-unlock-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px; border: 1px solid #1b604f; background: #e8f5ee; color: #164e3d; font-size: 11px; font-weight: 700; cursor: pointer; }
+.audio-unlock-pill:hover { background: #d6ede0; }
+.alert-settings { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 12px; background: #f6faf5; border: 1px solid #dde8dc; }
+.alert-settings .sound-option { margin: 0; }
+.test-alert-btn { min-height: 38px; font-size: 12px; justify-self: start; }
+
+/* Hide scrollbar inside phone viewport to prevent horizontal layout shift on desktop */
+.app-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+.app-scroll::-webkit-scrollbar { display: none; }
+
+/* Unified Schedule Tab ("Lịch": Month Calendar + Grouped Task List) */
+.screen-schedule .app-scroll { background: #fff; }
+.screen-schedule main { padding: 0 var(--gutter) 20px; }
+.overview-stats > .tasks-stat { border: 0; border-right: 1px solid #edf0ec; border-radius: 0; background: transparent; }
+.overview-stats > .tasks-stat:hover { background: #eef6f0; }
+.overview-stats > .tasks-stat:focus:not(:focus-visible) { outline: none; }
+
+.schedule-screen { display: grid; gap: 10px; }
+.schedule-header { display: grid; gap: 8px; padding-top: 4px; }
+.schedule-header .section-title { margin: 0; min-height: 40px; }
+.schedule-header .section-title h2 { font-size: 15px; }
+.schedule-segmented { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; padding: 3px; border-radius: 11px; background: #edf3ec; }
+.schedule-segmented button { min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: #4a5e50; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .15s, color .15s, box-shadow .15s; }
+.schedule-segmented button.selected { background: #fff; color: #193f33; font-weight: 700; box-shadow: 0 1px 4px rgba(25, 63, 51, 0.12); }
+
+.schedule-month-view, .schedule-list-view { display: grid; gap: 10px; animation: schedule-fade .16s ease-out; }
+@keyframes schedule-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .schedule-month-view, .schedule-list-view { animation: none; } }
+
+.calendar-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.calendar-month-title { font-size: 14px; font-weight: 700; color: #193f33; letter-spacing: -0.2px; }
+.calendar-toolbar-right { display: flex; align-items: center; gap: 4px; }
+.calendar-nav-btn { min-width: 36px; min-height: 36px; border-radius: 9px; border: 1px solid #e2ebe1; background: #f8fbf7; color: #26483b; }
+.calendar-nav-btn:hover { background: #ebf3ec; }
+.calendar-today-btn { min-height: 32px; padding: 4px 10px; border-radius: 999px; border: 1px solid #cde0d1; background: #eef6f0; color: #1b5c47; font-size: 11px; font-weight: 700; }
+.calendar-today-btn:hover { background: #dff0e5; }
+
+.calendar-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: 10.5px; font-weight: 700; color: #677a6d; padding: 2px 0; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.calendar-day { min-height: 44px; padding: 4px 2px 3px; border: 1px solid transparent; border-radius: 10px; background: #fafcf9; color: #1d362c; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 3px; transition: background .12s, border-color .12s, color .12s; }
+.calendar-day:hover { background: #edf5ee; }
+.calendar-day.outside { background: transparent; color: #a0afa4; }
+.calendar-day.is-today { border-color: #1b604f; background: #edf7f1; }
+.calendar-day.is-today .calendar-day-num { color: #15533f; font-weight: 800; }
+.calendar-day.is-selected { background: #1b604f; border-color: #1b604f; color: #fff; box-shadow: 0 3px 10px rgba(27, 96, 79, 0.22); }
+.calendar-day.is-selected .calendar-day-num { color: #fff; font-weight: 800; }
+.calendar-day-num { font-size: 12.5px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+.calendar-dots { min-height: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 2.5px; }
+.cal-dot { width: 5.5px; height: 5.5px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.cal-dot.dot-upcoming { background: #2563eb; }
+.cal-dot.dot-due_soon { background: #d97706; }
+.cal-dot.dot-overdue { background: #dc2626; }
+.cal-dot.dot-completed { background: #16a34a; }
+.calendar-day.is-selected .cal-dot { box-shadow: 0 0 0 1px #ffffffcc; }
+.calendar-day.is-selected .cal-dot.dot-upcoming { background: #93c5fd; }
+.calendar-day.is-selected .cal-dot.dot-due_soon { background: #fcd34d; }
+.calendar-day.is-selected .cal-dot.dot-overdue { background: #fca5a5; }
+.calendar-day.is-selected .cal-dot.dot-completed { background: #86efac; }
+.cal-dot-more { font-style: normal; font-size: 8.5px; font-weight: 800; line-height: 1; color: #365043; }
+.calendar-day.is-selected .cal-dot-more { color: #fff; }
+
+.calendar-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 10px; color: #5b6e61; padding: 4px 0; border-bottom: 1px solid #ebf0ea; }
+.calendar-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+
+.day-tasks-section { display: grid; gap: 8px; padding-top: 2px; }
+.day-tasks-header h3 { font-size: 14px; font-weight: 700; color: #193f33; margin: 0; }
+.day-tasks-header small { display: block; font-size: 11.5px; color: #5d7063; margin-top: 2px; }
+
+.schedule-empty { padding: 18px 14px; border-radius: 12px; background: #f7faf6; border: 1px dashed #d5e2d5; text-align: center; color: #5b6e61; font-size: 12px; }
+.schedule-empty p { margin: 0; }
+
+.schedule-task-list { display: grid; gap: 8px; }
+.schedule-task-card { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 10px 8px 10px 10px; border-radius: 12px; border: 1px solid #e1eae0; background: #fbfcf9; transition: border-color .15s, background .15s; }
+.schedule-task-card:hover { border-color: #bfd3c1; background: #f5faf6; }
+.schedule-task-card.status-overdue { border-color: #f3c1c1; background: #fff8f8; }
+.schedule-task-card.status-due-soon { border-color: #f1d49c; background: #fffcf5; }
+.schedule-task-card.is-completed { opacity: .82; background: #f6faf7; }
+.schedule-check-btn { min-width: 36px; min-height: 36px; margin: -4px 0 0 -4px; border: 0; background: transparent; color: #246652; display: grid; place-items: center; flex-shrink: 0; }
+.schedule-task-card.is-completed .schedule-check-btn { color: #16a34a; }
+.schedule-task-body { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; text-align: left; display: grid; gap: 3px; }
+.schedule-task-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.schedule-task-title { font-size: 13px; font-weight: 700; color: #18362c; line-height: 1.35; overflow-wrap: anywhere; }
+.schedule-task-card.is-completed .schedule-task-title { text-decoration: line-through; color: #5b6e61; }
+.schedule-status-chip { flex-shrink: 0; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; }
+.schedule-status-chip.upcoming { background: #e3efff; color: #1d4ed8; }
+.schedule-status-chip.due-soon { background: #fef0d3; color: #b45309; }
+.schedule-status-chip.overdue { background: #fee2e2; color: #b91c1c; }
+.schedule-status-chip.completed { background: #dcfce7; color: #15803d; }
+.schedule-task-course { font-size: 11.5px; font-weight: 600; color: #3d5a4b; }
+.schedule-task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; color: #56695d; margin-top: 2px; }
+.schedule-time { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.schedule-time.overdue { color: #b91c1c; }
+.schedule-source-pill { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.schedule-src-icon { width: 16px; height: 16px; font-size: 9px; border-radius: 4px; }
+.schedule-countdown { color: #1f5c48; font-weight: 600; }
+.schedule-task-reminder { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: #677a6d; }
+
+.schedule-menu-wrap { position: relative; flex-shrink: 0; }
+.schedule-menu-btn { min-width: 34px; min-height: 34px; color: #55685b; }
+.schedule-menu { position: absolute; right: 0; top: 34px; z-index: 15; min-width: 175px; padding: 5px; border-radius: 12px; background: #fff; border: 1px solid #d5e2d5; box-shadow: 0 10px 26px rgba(20, 44, 34, 0.16); display: grid; gap: 2px; }
+.schedule-menu button { border: 0; background: transparent; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 500; color: #203d32; display: flex; align-items: center; gap: 8px; text-align: left; }
+.schedule-menu button:hover { background: #f0f6f1; }
+.schedule-menu button.destructive { color: #b91c1c; }
+.schedule-menu button.destructive:hover { background: #fff1f2; }
+
+.schedule-list-filter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 10px; background: #edf3ec; }
+.schedule-list-filter button { min-height: 32px; border: 0; border-radius: 8px; background: transparent; color: #4a5e50; font-size: 11.5px; font-weight: 600; }
+.schedule-list-filter button.selected { background: #fff; color: #193f33; font-weight: 700; box-shadow: 0 1px 3px rgba(25, 63, 51, 0.12); }
+.schedule-groups { display: grid; gap: 14px; }
+.schedule-group { display: grid; gap: 8px; }
+.schedule-group-header { display: flex; align-items: center; justify-content: space-between; }
+.schedule-group-header h3 { font-size: 13px; font-weight: 700; color: #193f33; margin: 0; }
+.schedule-group.group-overdue .schedule-group-header h3 { color: #b91c1c; }
+.schedule-completed-group { border-top: 1px solid #e5ede4; padding-top: 10px; }
+.schedule-completed-group > summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #4f6355; padding: 4px 0 8px; list-style: none; }
+
+/* Authentic SVG app icons */
+.source-icon.brand-svg { padding: 0; background: transparent !important; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.source-icon.brand-svg.gmail { box-shadow: inset 0 0 0 1px #e2e8e4, 0 1px 3px rgba(0, 0, 0, 0.08); }
+.source-icon.brand-svg svg { display: block; width: 100%; height: 100%; }
