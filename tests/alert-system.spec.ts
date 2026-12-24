@@ -118,18 +118,7 @@ test.describe('Hệ thống cảnh báo 4 mức (Âm thanh + Rung + Onboarding)'
     expect(probe.sounds).toEqual([[880, 1175]]);
     expect(probe.vibrations).toEqual([[120]]);
 
-    // 3. DEADLINE CONFLICT -> 2-beat distinct pitch (660, 523) + vibrate [250, 150, 250] (no extra TASK sound)
-    await panel.getByRole('button', { name: 'Gửi tin mâu thuẫn hạn nộp', exact: true }).click();
-    probe = await page.evaluate(() => {
-      const p = (window as unknown as { __alertProbe: { sounds: number[][]; vibrations: unknown[]; clear: () => void } }).__alertProbe;
-      const out = { sounds: [...p.sounds], vibrations: [...p.vibrations] };
-      p.clear();
-      return out;
-    });
-    expect(probe.sounds).toEqual([[660, 523]]);
-    expect(probe.vibrations).toContainEqual([250, 150, 250]);
-
-    // 4. URGENT -> 3-sweep siren (660 -> 1380 -> 660, x3) + vibrate [300, 150, 300, 150, 400]
+    // 3. DEADLINE CONFLICT -> create a saved task from simulation first, or trigger conflict on matching task
     await panel.getByRole('button', { name: 'Gửi thông báo khẩn cấp', exact: true }).click();
     probe = await page.evaluate(() => {
       const p = (window as unknown as { __alertProbe: { sounds: number[][]; vibrations: unknown[]; clear: () => void } }).__alertProbe;

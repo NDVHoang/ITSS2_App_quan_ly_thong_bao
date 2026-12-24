@@ -139,10 +139,161 @@ export function receiveClassified(state: Store, notice: Notice, change?: Update)
   next = {...next, tasks:next.tasks.map(update), suggestions:next.suggestions.map(update)};
   return next;
 }
-export function startDemo(state: Store, mode: Store['mode'], enabled: Source[], skipFixtures = false): Store {
+function pastHistorySeed(base: number): { notices: Notice[]; tasks: Task[]; consumed: string[] } {
+  const vnAt = (dayOffset: number, hhmm: string) =>
+    new Date(epoch(`${inputDate(base + dayOffset * 86400000).slice(0, 10)}T${hhmm}`)).toISOString();
+
+  const osDue = vnAt(-2, '23:59');
+  const dbDue = vnAt(-1, '20:00');
+  const jpDue = vnAt(-3, '18:00');
+
+  const notices: Notice[] = [
+    {
+      id: 'past-db-report',
+      nguon: 'Gmail',
+      nguoi_gui: 'Giảng viên Cơ sở dữ liệu',
+      tieu_de: 'Báo cáo thiết kế ERD và chuẩn hóa 3NF',
+      noi_dung: `Môn Cơ sở dữ liệu: Sinh viên nộp báo cáo thiết kế sơ đồ ERD và chuẩn hóa lược đồ quan hệ đến dạng chuẩn 3NF trước ${formatDate(dbDue)}.`,
+      thoi_gian_nhan: vnAt(-3, '14:20'),
+      da_doc: true,
+      loai: 'lich',
+      khan: false,
+      assignment: {
+        tieu_de: 'Báo cáo thiết kế ERD và chuẩn hóa 3NF',
+        mon_hoc: 'Cơ sở dữ liệu',
+        requirements: 'Thiết kế sơ đồ ERD và chuẩn hóa lược đồ quan hệ đến dạng chuẩn 3NF.',
+        thoi_gian: dbDue,
+      },
+    },
+    {
+      id: 'past-zalo-slides',
+      nguon: 'Zalo',
+      nguoi_gui: 'Lớp trưởng CNTT',
+      tieu_de: 'Tài liệu ôn tập giữa kỳ Hệ điều hành',
+      noi_dung: 'Nhóm lớp đã tổng hợp bộ slide và đề ôn tập giữa kỳ môn Hệ điều hành trong mục Tệp. Mọi người tải về xem trước nhé.',
+      thoi_gian_nhan: vnAt(-2, '09:15'),
+      da_doc: true,
+      loai: 'thong_bao_chung',
+      khan: false,
+    },
+    {
+      id: 'past-os-lab',
+      nguon: 'Teams',
+      nguoi_gui: 'Giảng viên Hệ điều hành',
+      tieu_de: 'Lab 02 · Mô phỏng lập lịch tiến trình CPU',
+      noi_dung: `Môn Hệ điều hành: Hoàn thành Lab 02 mô phỏng thuật toán Round Robin và SJF, nộp mã nguồn kèm báo cáo trên Teams trước ${formatDate(osDue)}.`,
+      thoi_gian_nhan: vnAt(-4, '10:30'),
+      da_doc: true,
+      loai: 'lich',
+      khan: false,
+      assignment: {
+        tieu_de: 'Lab 02 · Mô phỏng lập lịch tiến trình CPU',
+        mon_hoc: 'Hệ điều hành',
+        requirements: 'Mô phỏng thuật toán Round Robin và SJF, nộp mã nguồn kèm báo cáo trên Teams.',
+        thoi_gian: osDue,
+        assignmentCode: 'lab2',
+      },
+    },
+    {
+      id: 'past-ehust-tuition',
+      nguon: 'eHust',
+      nguoi_gui: 'Phòng Đào tạo',
+      tieu_de: 'Kế hoạch đăng ký học phần học kỳ tới',
+      noi_dung: 'Sinh viên xem thời gian mở cổng đăng ký học phần và điều chỉnh lớp học trên cổng đào tạo eHust.',
+      thoi_gian_nhan: vnAt(-4, '08:00'),
+      da_doc: true,
+      loai: 'thong_bao_chung',
+      khan: false,
+    },
+    {
+      id: 'past-jp-kanji',
+      nguon: 'Gmail',
+      nguoi_gui: '佐藤先生',
+      tieu_de: 'Bài tập Kanji bài 11',
+      noi_dung: `Môn Tiếng Nhật: Hoàn thành phiếu luyện viết Kanji bài 11 và nộp lại trước ${formatDate(jpDue)}.`,
+      thoi_gian_nhan: vnAt(-5, '16:10'),
+      da_doc: true,
+      loai: 'lich',
+      khan: false,
+      assignment: {
+        tieu_de: 'Bài tập Kanji bài 11',
+        mon_hoc: 'Tiếng Nhật',
+        requirements: 'Hoàn thành phiếu luyện viết Kanji bài 11.',
+        thoi_gian: jpDue,
+        assignmentCode: '11',
+      },
+    },
+  ];
+
+  const tasks: Task[] = [
+    {
+      id: 'task-past-db-report',
+      thong_bao_goc_id: 'past-db-report',
+      tieu_de: 'Báo cáo thiết kế ERD và chuẩn hóa 3NF',
+      mon_hoc: 'Cơ sở dữ liệu',
+      requirements: 'Thiết kế sơ đồ ERD và chuẩn hóa lược đồ quan hệ đến dạng chuẩn 3NF.',
+      thoi_gian: dbDue,
+      nhac_truoc_gio: 2,
+      priority: 'medium',
+      trang_thai: 'da_luu',
+      completed: true,
+      deadlineVersion: 0,
+      reminderDeliveries: [],
+    },
+    {
+      id: 'task-past-os-lab',
+      thong_bao_goc_id: 'past-os-lab',
+      tieu_de: 'Lab 02 · Mô phỏng lập lịch tiến trình CPU',
+      mon_hoc: 'Hệ điều hành',
+      requirements: 'Mô phỏng thuật toán Round Robin và SJF, nộp mã nguồn kèm báo cáo trên Teams.',
+      thoi_gian: osDue,
+      nhac_truoc_gio: 8,
+      priority: 'high',
+      assignmentCode: 'lab2',
+      trang_thai: 'da_luu',
+      completed: true,
+      deadlineVersion: 0,
+      reminderDeliveries: [],
+    },
+    {
+      id: 'task-past-jp-kanji',
+      thong_bao_goc_id: 'past-jp-kanji',
+      tieu_de: 'Bài tập Kanji bài 11',
+      mon_hoc: 'Tiếng Nhật',
+      requirements: 'Hoàn thành phiếu luyện viết Kanji bài 11.',
+      thoi_gian: jpDue,
+      nhac_truoc_gio: 24,
+      priority: 'low',
+      assignmentCode: '11',
+      trang_thai: 'da_luu',
+      completed: true,
+      deadlineVersion: 0,
+      reminderDeliveries: [],
+    },
+  ];
+
+  return {
+    notices,
+    tasks,
+    consumed: ['past-db-report', 'past-os-lab', 'past-jp-kanji'],
+  };
+}
+
+export function startDemo(state: Store, mode: Store['mode'], enabled: Source[], _skipFixtures = false): Store {
+  void _skipFixtures;
   const next = {...state, onboarded:true, mode, enabled, permissions:[...new Set([...state.permissions,...enabled])]};
-  // Setup changes are configuration, not a new delivery of the original fixture set.
-  return state.onboarded || skipFixtures ? next : receive(next, fixtures(state.createdAt));
+  // Setup changes are configuration, not a new delivery of the initial seed.
+  if (state.onboarded) return next;
+  const seed = pastHistorySeed(state.createdAt);
+  const allowedNotices = seed.notices.filter(n => enabled.includes(n.nguon));
+  const allowedIds = new Set(allowedNotices.map(n => n.id));
+  const allowedTasks = seed.tasks.filter(t => allowedIds.has(t.thong_bao_goc_id));
+  return {
+    ...next,
+    notices: [...allowedNotices, ...next.notices],
+    tasks: [...next.tasks, ...allowedTasks],
+    consumed: [...new Set([...next.consumed, ...seed.consumed])],
+  };
 }
 export function updateTask<T extends Suggestion>(task:T, draft:Suggestion):T {
   const changed = epoch(task.thoi_gian) !== epoch(draft.thoi_gian);

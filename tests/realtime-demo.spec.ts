@@ -223,9 +223,10 @@ test.describe('Realtime Broadcast (1 Sender -> Toàn bộ Receiver, không cần
 
     const rxStore1 = await receiver.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, REALTIME_KEY);
     const guestStore1 = await guest.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, NORMAL_KEY);
-    expect(rxStore1.notices).toHaveLength(2);
-    // Guest has 4 initial normal fixtures + 2 broadcast notices = 6, completely isolated localStorage!
-    expect(guestStore1.notices).toHaveLength(6);
+    // 5 seeded past notices + 2 new broadcast notices = 7 (0 pending suggestions initially)
+    expect(rxStore1.notices).toHaveLength(7);
+    expect(rxStore1.suggestions).toHaveLength(0);
+    expect(guestStore1.notices).toHaveLength(7);
 
     // Scene 02: Preset 03 (Urgent room change)
     await sender.getByTestId('preset-demo-urgent-room-change').click();
@@ -248,7 +249,7 @@ test.describe('Realtime Broadcast (1 Sender -> Toàn bộ Receiver, không cần
 
     const initialWebDeadline = (
       await receiver.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, REALTIME_KEY)
-    ).tasks[0].thoi_gian;
+    ).tasks.find(t => t.mon_hoc === 'Công nghệ Web')!.thoi_gian;
 
     // Scene 04: Preset 06 (Japanese vague deadline) -> enter 08:00 day+2, 1-day reminder, save
     await sender.getByTestId('preset-demo-japanese-ambiguous-deadline').click();
@@ -271,15 +272,16 @@ test.describe('Realtime Broadcast (1 Sender -> Toàn bộ Receiver, không cần
     await receiver.getByRole('button', { name: 'Chấp nhận hạn mới' }).click();
 
     const rxFinal = await receiver.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, REALTIME_KEY);
-    expect(rxFinal.tasks).toHaveLength(2);
+    // 3 seeded completed past tasks + 2 active tasks (Web + Japanese) = 5 total, 2 active
+    expect(rxFinal.tasks.filter(t => !t.completed)).toHaveLength(2);
     const webTask = rxFinal.tasks.find(t => t.mon_hoc === 'Công nghệ Web')!;
     expect(webTask.thoi_gian).not.toBe(initialWebDeadline);
     expect(webTask.nhac_truoc_gio).toBe(8);
     expect(reminderTime(webTask)).toBe(Date.parse(webTask.thoi_gian) - 8 * 3600000);
 
-    // Guest's localStorage remained completely untouched by Receiver 1's saves!
+    // Guest's localStorage remained completely untouched by Receiver 1's saves (0 active tasks)
     const guestFinal = await guest.evaluate(k => JSON.parse(localStorage.getItem(k)!) as Store, NORMAL_KEY);
-    expect(guestFinal.tasks).toHaveLength(0);
+    expect(guestFinal.tasks.filter(t => !t.completed)).toHaveLength(0);
 
     await rxMainCtx.close();
     await rxGuestCtx.close();
