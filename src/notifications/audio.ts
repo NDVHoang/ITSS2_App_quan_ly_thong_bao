@@ -99,12 +99,13 @@ const SOUND_PROFILES: Record<SoundAlertType, { wave: OscillatorType; pulses: rea
       { offset: 0.13, duration: 0.21, frequency: 1175, peak: 0.2 },
     ],
   },
-  // Level 4 - DEADLINE CONFLICT: 2 distinct beats with different pitches (~620ms)
+  // Level 4 - DEADLINE CONFLICT: clear siren sweep (~1.42s) for deadline change alerts
   conflict: {
-    wave: 'triangle',
+    wave: 'sawtooth',
     pulses: [
-      { offset: 0, duration: 0.22, frequency: 660, peak: 0.24 },
-      { offset: 0.34, duration: 0.26, frequency: 523.25, peak: 0.24 },
+      { offset: 0, duration: 0.42, frequency: 660, endFrequency: 1380, peak: 0.34 },
+      { offset: 0.48, duration: 0.42, frequency: 660, endFrequency: 1380, peak: 0.34 },
+      { offset: 0.96, duration: 0.44, frequency: 660, endFrequency: 1480, peak: 0.36 },
     ],
   },
   // Level 3 - URGENT: clear 3-sweep siren (~1.42s), loud & unmistakable in a classroom
