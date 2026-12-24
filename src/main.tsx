@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, CheckCheck, ChevronRight, Circle, CircleCheck, Clock3, FastForward, History, BatteryFull, Signal, Wifi, LayoutDashboard, Link2, ListTodo, MapPin, Maximize2, MessageSquare, PanelLeft, Pencil, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, TriangleAlert, Volume2, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { REMINDER_HOURS, SOURCES, STORAGE_KEY, createStore, canChangeDeadline, decisionHistory, epoch, fireReminders, formatDate, inputDate, loadStore, receive, receiveClassified, saveTask, resolveConflict, lastReceived, sourceTime, pendingReminders, reminderKey, reminderTime, sortedTasks, startDemo, timeOnly, urgentFixture, simulateConflict, simulationFixture } from './model';
+import { REMINDER_HOURS, SOURCES, STORAGE_KEY, createStore, canChangeDeadline, decisionHistory, epoch, fireReminders, formatDate, inputDate, loadStore, receive, receiveClassified, saveTask, resolveConflict, lastReceived, sourceTime, pendingReminders, reminderKey, reminderTime, sortedTasks, startDemo, timeOnly, simulateConflict, simulationFixture } from './model';
 import type { Notice, Source, Store, Suggestion, Task, Conflict, Decision } from './model';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
@@ -226,11 +226,6 @@ function App() {
     return () => clearTimeout(timer);
   }, [banner,dismissBanner]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 2500); return () => clearTimeout(timer); }, [toast]);
-  useEffect(() => {
-    if (realtimeMode || screen !== 's02' || !data.onboarded) return;
-    const timer = setTimeout(() => setData(prev => receive(prev, [urgentFixture(Date.now() + prev.clockOffset)])), 15000);
-    return () => clearTimeout(timer);
-  }, [screen, data.onboarded, data.enabled.join(',')]);
   useEffect(() => { const timer = setInterval(() => {tick(n=>n+1); setData(prev => fireReminders(prev, Date.now() + prev.clockOffset));}, 1000); return () => clearInterval(timer); }, []);
   const finishSetup = (mode: Store['mode'], enabled: Source[]) => {
     if (dataRef.current.soundEnabled) {

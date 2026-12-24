@@ -74,15 +74,14 @@ test('Tin khẩn rung hai nhịp, chỉ khi nhận tin mới trong tab hiển th
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Để sau', exact: true }).click();
-  // Let the existing automatic urgent notification arrive first.
   await expect(page.getByRole('link', {name:'Trang chủ', exact:true})).toHaveAttribute('aria-current', 'page');
-  await page.clock.fastForward(15000);
+  const send = page.getByRole('button', { name: 'Gửi thông báo khẩn cấp', exact: true });
+  await send.click();
   await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   await page.clock.fastForward(8500);
   await page.getByRole('link', {name:'Thông báo',exact:true}).click();
   await expect(page.locator('.urgent-notification')).toHaveCount(1);
   await page.evaluate(() => { (window as unknown as { vibrations: unknown[] }).vibrations.length = 0; });
-  const send = page.getByRole('button', { name: 'Gửi thông báo khẩn cấp', exact: true });
   await send.click();
   await expect(page.getByRole('alert', {name:'Thông báo hệ thống mô phỏng'})).toBeVisible();
   await page.clock.fastForward(8500);
