@@ -111,7 +111,7 @@ function App() {
   });
   const [route, setRoute] = useState(() => location.hash.slice(1) || (data.onboarded ? '/s02' : '/s01'));
   const [customOpen, setCustomOpen] = useState(false);
-  const [phoneOnly, setPhoneOnly] = useState(false);
+  const [phoneOnly, setPhoneOnly] = useState(true);
   const [conflictId, setConflictId] = useState<string | null>(null);
   const [soundError, setSoundError] = useState('');
   const [soundTestStatus, setSoundTestStatus] = useState('');
